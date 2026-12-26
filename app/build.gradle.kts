@@ -53,5 +53,6 @@ dependencies {
     // Every addition >200 KB needs approval (see docs/DECISIONS.md).
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.dynamicanimation) // springs for pinch zoom (39 KB)
     implementation(libs.androidx.litert) // M0.2 spike: measuring size
 }

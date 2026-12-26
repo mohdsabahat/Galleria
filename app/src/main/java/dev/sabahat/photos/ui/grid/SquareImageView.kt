@@ -1,4 +1,4 @@
-package dev.sabahat.photos.ui
+package dev.sabahat.photos.ui.grid
 
 import android.content.Context
 import android.widget.ImageView

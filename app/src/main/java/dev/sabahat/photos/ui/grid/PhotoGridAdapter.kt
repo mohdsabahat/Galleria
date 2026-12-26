@@ -1,23 +1,32 @@
-package dev.sabahat.photos.ui
+package dev.sabahat.photos.ui.grid
 
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.data.ThumbnailLoader
 
 /**
  * [pad] invisible cells sit at the very top so the grid is bottom-anchored:
- * the newest row is always full and any short row is at the top.
+ * the newest row is always full and any short row is at the very top.
  */
 class PhotoGridAdapter(
     private val ids: LongArray,
-    val pad: Int,
     private val loader: ThumbnailLoader,
     private val placeholder: Int,
 ) : RecyclerView.Adapter<PhotoGridAdapter.Holder>() {
 
+    var pad = 0
+        private set
+
     class Holder(val view: SquareImageView) : RecyclerView.ViewHolder(view) {
         var task: ThumbnailLoader.Task? = null
         var id = -1L
+    }
+
+    /** Re-pad for a new column count. */
+    fun setSpan(span: Int) {
+        pad = (span - ids.size % span) % span
+        notifyDataSetChanged()
     }
 
     override fun getItemCount() = pad + ids.size
@@ -26,9 +35,7 @@ class PhotoGridAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
         SquareImageView(parent.context).apply {
-            layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
+            layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         },
     )
 
@@ -39,10 +46,11 @@ class PhotoGridAdapter(
         val id = idAt(position)
         if (id == null) {
             holder.id = -1L
-            v.visibility = android.view.View.INVISIBLE
+            v.setImageDrawable(null)
+            v.visibility = View.INVISIBLE
             return
         }
-        v.visibility = android.view.View.VISIBLE
+        v.visibility = View.VISIBLE
         holder.id = id
         loader.binds.incrementAndGet()
         val bmp = loader.cached(id)
