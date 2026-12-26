@@ -18,6 +18,9 @@ class PhotoGridAdapter(
     var pad = 0
         private set
 
+    /** Exact tile height, the same for every column, so grid positions can be computed. 0 = as high as wide. */
+    var tileHeight = 0
+
     class Holder(val view: SquareImageView) : RecyclerView.ViewHolder(view) {
         var task: ThumbnailLoader.Task? = null
         var id = -1L
@@ -25,7 +28,7 @@ class PhotoGridAdapter(
 
     /** Re-pad for a new column count. */
     fun setSpan(span: Int) {
-        pad = (span - ids.size % span) % span
+        pad = padFor(ids.size, span)
         notifyDataSetChanged()
     }
 
@@ -43,6 +46,8 @@ class PhotoGridAdapter(
         holder.task?.cancel()
         holder.task = null
         val v = holder.view
+        v.side = tileHeight
+        v.resetTransform()
         val id = idAt(position)
         if (id == null) {
             holder.id = -1L
@@ -58,7 +63,7 @@ class PhotoGridAdapter(
             loader.memoryHits.incrementAndGet()
             v.setImageBitmap(bmp)
         } else {
-            v.setImageDrawable(null)
+            v.setImageBitmap(loader.cachedAnySize(id)) // a smaller picture beats a flat colour
             v.setBackgroundColor(loader.averageColor(id) ?: placeholder)
             holder.task = loader.load(id) { b -> if (holder.id == id) v.setImageBitmap(b) }
         }
@@ -67,5 +72,9 @@ class PhotoGridAdapter(
     override fun onViewRecycled(holder: Holder) {
         holder.task?.cancel()
         holder.task = null
+    }
+
+    companion object {
+        fun padFor(count: Int, span: Int) = (span - count % span) % span
     }
 }

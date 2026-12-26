@@ -70,6 +70,12 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
         for (b in bucket(sizePx)..2) memory.get(key(id, b))?.let { return it }
         return null
     }
+
+    /** Whatever size is in memory, to show while the right size loads. */
+    fun cachedAnySize(id: Long): Bitmap? {
+        for (b in 2 downTo 0) memory.get(key(id, b))?.let { return it }
+        return null
+    }
     fun averageColor(id: Long): Int? = colors[id]
 
     fun load(id: Long, onDone: (Bitmap) -> Unit): Task =
