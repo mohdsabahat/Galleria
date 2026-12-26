@@ -12,11 +12,11 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☑ M1.1 Project scaffold, themes (light/dark), string for name (builds; release APK 88 KB)
 - ☑ M1.2 Grid: continuous, bottom-anchored, pinch 2–6 (tiles flow, D-24), header overlay. Merged. Only if still needed: a capped (≤64 MB, cache dir) small-thumbnail cache for blank tiles at 5–6 columns
 - ☐ M1.4 Live updates: when new media appears while the app is open (MediaStore observer), animate it in and smoothly shift existing tiles (item animator; keep it cheap, skip during fast scroll)
-- ◐ M1.3 Floating dock (360 dp max): styles A and B built, switch in Settings; **owner picks**
+- ☑ M1.3 Floating dock (360 dp max), style A; B in Developer mode (D-27). On `feature/m1.3-dock-ui`, not merged
 - ◐ **Design approval gate**: every M2–M6 screen exists as UI with sample data on `feature/m1.3-dock-ui` (D-25); waiting for the owner's review
 
 ## M2 Viewer
-- ☐ M2.1 Viewer, strip, gestures, hero transition
+- ◐ M2.1 Viewer, strip, zoom done; left: hero transition, drag to close
 - ☐ M2.2 Actions + delete via system trash
 - ☐ M2.3 Exact copies (size, then SHA-256) with thumbnail+location list
 

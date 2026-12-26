@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.ui.grid.HeaderOverlay
 import dev.sabahat.photos.ui.grid.PhotoGridAdapter
+import dev.sabahat.photos.ui.settings.SettingsScreen
 
 /** Pushed grid of some photos: a person, a place. [chips] is an optional row under the header. */
 open class PhotoListScreen(protected val shell: AppShell, title: String, subtitle: String, ids: LongArray) : Screen(shell.context) {
@@ -21,16 +22,16 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
         addView(rv, LayoutParams(MATCH, MATCH))
         addView(header, LayoutParams(MATCH, WRAP))
         show(ids)
+        header.addAction(R.drawable.ic_settings, "Settings") { shell.push(SettingsScreen(shell)) }
     }
 
     protected fun show(ids: LongArray) = rv.showPhotos(shell, ids)
 
     override fun onInsets(top: Int, bottom: Int) {
-        header.setTopInset(top)
+        header.setTopInset(top, if (chips != null) dp(64) else 0) // one gradient behind heading and chips
         val headerBottom = top + dp(HeaderOverlay.CONTENT_DP)
         chips?.let {
             (it.layoutParams as LayoutParams).topMargin = headerBottom
-            it.setBackgroundColor(context.getColor(R.color.background))
             it.requestLayout()
         }
         rv.setPadding(0, headerBottom + if (chips != null) dp(52) else 0, 0, bottom)

@@ -12,6 +12,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.ui.*
+import dev.sabahat.photos.ui.settings.SettingsScreen
 
 /** Search tab: field, filter chips, recent searches and suggestions; while typing, what was understood and the results. */
 class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
@@ -38,12 +39,16 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
 
     init {
         setBackgroundColor(context.getColor(R.color.background))
-        top.addView(context.row {
+        val box = context.row {
             background = context.rounded(context.getColor(R.color.surface), 28)
             addView(context.icon(R.drawable.ic_search), lp(24, 24, start = 16))
             addView(field, lp(0, 56, 1f))
             addView(clear, lp(48, 48, end = 4))
-        }, top.lp(MATCH, 56, start = 16, end = 16, top = 8))
+        }
+        top.addView(context.row {
+            addView(box, lp(0, 56, 1f))
+            addView(context.iconButton(R.drawable.ic_settings, "Settings") { shell.push(SettingsScreen(shell)) }, lp(48, 48, start = 4))
+        }, top.lp(MATCH, 56, start = 16, end = 8, top = 8))
         page.addView(top, page.lp(MATCH, WRAP))
         page.addView(understood, page.lp(MATCH, WRAP))
         page.addView(startScroll, page.lp(MATCH, 0, 1f))

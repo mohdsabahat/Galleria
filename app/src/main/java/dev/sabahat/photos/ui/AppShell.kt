@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -64,7 +65,7 @@ class AppShell(
     init {
         addView(pageHost, LayoutParams(MATCH, MATCH))
         addView(dock, LayoutParams(minOf(resources.displayMetrics.widthPixels - dp(32), dp(360)), dp(DockView.HEIGHT_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
-        dock.styleA = prefs.getBoolean(PREF_DOCK_A, true)
+        dock.styleA = !prefs.getBoolean(PREF_DOCK_B, false)
         page(0)
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -139,6 +140,8 @@ class AppShell(
             MotionEvent.ACTION_MOVE -> {
                 val dx = abs(e.x - downX)
                 if (mayDrag && dx > slop && dx > 2 * abs(e.y - downY)) {
+                    // Chips and the bubble map move first; the tabs only when those are at their end.
+                    if (pages[tab]?.let { canScroll(it, if (e.x < downX) 1 else -1, downX, downY) } == true) { mayDrag = false; return false }
                     dragging = true
                     settle?.cancel()
                     downX = e.x
@@ -149,6 +152,17 @@ class AppShell(
             }
         }
         return false
+    }
+
+    /** Is there something under ([x], [y]) that can still move sideways? */
+    private fun canScroll(v: View, direction: Int, x: Float, y: Float): Boolean {
+        if (v is ViewGroup) for (i in v.childCount - 1 downTo 0) {
+            val c = v.getChildAt(i)
+            val cx = x + v.scrollX - c.left
+            val cy = y + v.scrollY - c.top
+            if (c.visibility == View.VISIBLE && cx >= 0 && cy >= 0 && cx < c.width && cy < c.height && canScroll(c, direction, cx, cy)) return true
+        }
+        return v.canScrollHorizontally(direction)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -190,6 +204,7 @@ class AppShell(
     fun pop() {
         val s = stack.removeLastOrNull() ?: return
         hideKeyboard()
+        s.closing = true
         s.onRemoved()
         updateBelow()
         when (s) {
@@ -215,9 +230,9 @@ class AppShell(
     /** Everything that is only a design so far ends here. */
     fun notBuilt() = Toast.makeText(context, "Design only, not built yet", Toast.LENGTH_SHORT).show()
 
-    fun setDockStyleA(a: Boolean) {
-        prefs.edit().putBoolean(PREF_DOCK_A, a).apply()
-        dock.styleA = a
+    fun setDockStyleB(b: Boolean) {
+        prefs.edit().putBoolean(PREF_DOCK_B, b).apply()
+        dock.styleA = !b
     }
 
     fun refreshPeople() { (pages[1] as? PeopleScreen)?.fill() }
@@ -251,7 +266,7 @@ class AppShell(
 
     companion object {
         const val TABS = 4
-        const val PREF_DOCK_A = "dock_a"
+        const val PREF_DOCK_B = "dock_b"
         const val PREF_THEME = "theme" // 0 system, 1 light, 2 dark
     }
 }

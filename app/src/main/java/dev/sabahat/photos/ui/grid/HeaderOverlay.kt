@@ -44,9 +44,10 @@ class HeaderOverlay(context: Context, title: String, onPhotos: Boolean, onBack: 
     fun addAction(icon: Int, desc: String, onClick: () -> Unit) =
         context.iconButton(icon, desc, fg, onClick).also { content.addView(it, lp(48, 48)) }
 
-    fun setTopInset(px: Int) {
+    /** [extra] px more gradient below the heading, for controls that float there. */
+    fun setTopInset(px: Int, extra: Int = 0) {
         setPadding(0, px, 0, 0)
-        layoutParams = layoutParams.apply { height = px + dp(CONTENT_DP) }
+        layoutParams = layoutParams.apply { height = px + dp(CONTENT_DP) + extra }
     }
 
     fun setTitle(text: String) { heading.text = text }

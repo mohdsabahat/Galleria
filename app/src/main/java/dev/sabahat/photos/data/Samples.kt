@@ -20,7 +20,7 @@ class Samples(private val photos: Photos) {
     val people: List<Person> = listOf(
         420 to "Me", 247 to "Partner", 180 to "Sister", 122 to "Friend", 96 to "Father", 74 to null, 61 to "Friend",
         40 to null, 33 to "Cousin", 21 to null, 14 to "Colleague", 9 to null, 6 to null, 4 to null,
-    ).mapIndexed { i, (count, relation) -> Person("Person ${i + 1}", relation, count, pick(count)) }
+    ).plus(List(26) { (30 - it) to null }).sortedByDescending { it.first }.mapIndexed { i, (count, relation) -> Person("Person ${i + 1}", relation, count, pick(count)) }
 
     val places: List<Place> = listOf(
         Triple("New Delhi", 1242, 28.61 to 77.21), Triple("Goa", 812, 15.49 to 73.83), Triple("Agra", 476, 27.18 to 78.01),

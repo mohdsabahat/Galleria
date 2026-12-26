@@ -1,6 +1,7 @@
 package dev.sabahat.photos.ui
 
 import android.content.Context
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ScrollView
@@ -11,6 +12,11 @@ import dev.sabahat.photos.ui.grid.HeaderOverlay
 abstract class Screen(context: Context) : FrameLayout(context) {
     /** True when the top of the screen is always dark, so status bar icons must be white. */
     open val darkTop = false
+
+    /** Set while the closing animation runs: touches go to the screen underneath. */
+    var closing = false
+
+    override fun dispatchTouchEvent(e: MotionEvent) = !closing && super.dispatchTouchEvent(e)
 
     open fun onInsets(top: Int, bottom: Int) {}
 
@@ -32,7 +38,7 @@ open class PageScreen(protected val shell: AppShell, title: String, subtitle: St
         addView(header, LayoutParams(MATCH, WRAP))
     }
 
-    protected fun add(v: View, top: Int = 0, side: Int = 16) = body.addView(v, body.lp(MATCH, WRAP, start = side, end = side, top = top))
+    protected fun add(v: View, top: Int = 0, side: Int = 16, bottom: Int = 0) = body.addView(v, body.lp(MATCH, WRAP, start = side, end = side, top = top, bottom = bottom))
 
     /** Icon, title, value underneath, and whatever sits at the end (a chevron by default). */
     protected fun settingRow(icon: Int, title: String, value: String?, end: View? = context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)), onClick: () -> Unit) =

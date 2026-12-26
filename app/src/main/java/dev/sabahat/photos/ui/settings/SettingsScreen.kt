@@ -8,7 +8,7 @@ import dev.sabahat.photos.ui.people.PeopleScreen
 
 private val THEMES = listOf("System", "Light", "Dark")
 
-/** Appearance, dock style and the grouping switch work; the sub pages are design only. */
+/** Appearance and the grouping switch work; the sub pages are design only, except the dock style in Developer mode. */
 class SettingsScreen(shell: AppShell) : PageScreen(shell, "Settings") {
     init {
         add(context.sectionTitle("Appearance"), top = 8)
@@ -16,10 +16,6 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, "Settings") {
             shell.prefs.edit().putInt(AppShell.PREF_THEME, it).commit()
             shell.restart()
         })
-        add(context.sectionTitle("Dock style"), top = 12)
-        body.addView(context.choiceChips(listOf("A  Solid capsule", "B  Filled icon"), if (shell.prefs.getBoolean(AppShell.PREF_DOCK_A, true)) 0 else 1) { shell.setDockStyleA(it == 0) })
-        add(context.secondary("Only until you have picked one."))
-
         val grouping = Switch(context).apply {
             isChecked = shell.prefs.getBoolean(PeopleScreen.PREF_GROUPING, true)
             isClickable = false
@@ -36,7 +32,7 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, "Settings") {
         }, top = 16)
         row(settingRow(R.drawable.ic_backup, "Backup", "Never backed up") { shell.push(BackupPage(shell)) })
         row(settingRow(R.drawable.ic_storage, "Storage", "Caches, models and exact copies") { shell.push(StoragePage(shell)) })
-        row(settingRow(R.drawable.ic_code, "Developer mode", "Face model and speed") { shell.push(DeveloperPage(shell)) })
+        row(settingRow(R.drawable.ic_code, "Developer mode", "Models, matching and dock style") { shell.push(DeveloperPage(shell)) })
         row(settingRow(R.drawable.ic_info, "About", "Version and licences") { shell.push(AboutPage(shell)) })
     }
 }
@@ -72,23 +68,45 @@ class StoragePage(shell: AppShell) : PageScreen(shell, "Storage", "Not measured 
     }
 }
 
+private class Model(val name: String, val job: String, val size: String)
+
 class DeveloperPage(shell: AppShell) : PageScreen(shell, "Developer mode") {
+    private val models = listOf(
+        Model("BlazeFace", "Finds faces", "0.2 MB"),
+        Model("EdgeFace-XS", "Matches faces", "2.3 MB"),
+    )
+
     init {
-        add(context.sectionTitle("Face model"), top = 8)
-        add(fact("Address", "Not set"))
-        add(fact("SHA-256", "Not set"))
-        add(context.row {
-            addView(context.button("Download") { shell.notBuilt() }, lp(0, WRAP, 1f, end = 5))
-            addView(context.button("Load file", primary = false) { shell.notBuilt() }, lp(0, WRAP, 1f, start = 5))
-        }, top = 8)
-        add(context.button("Delete model", primary = false) { shell.notBuilt() }.apply { setTextColor(context.getColor(R.color.delete)) }, top = 10)
-        add(context.sectionTitle("Statistics"), top = 28)
-        listOf("Model size", "Load time", "Time per face", "Faces indexed").forEach { add(fact(it, "–")) }
-        add(context.sectionTitle("Match threshold"), top = 28)
+        add(context.sectionTitle("Models"), top = 8, bottom = 4)
+        models.forEach { m ->
+            // One line per model: tap for everything about it, the button does the obvious next step.
+            val download = context.iconButton(R.drawable.ic_download, "Download ${m.name}") { shell.notBuilt() }
+            body.addView(settingRow(0, m.name, "${m.job} · ${m.size} · not downloaded", download) { details(m) }, body.lp(MATCH, WRAP))
+        }
+        add(context.sectionTitle("Face matching"), top = 20)
         add(fact("Join without asking from", "0.60"))
         add(fact("Ask yes or no from", "0.45"))
-        add(context.secondary("A new model means scanning every face again."), top = 16)
+        add(fact("Faces indexed", "–"))
+        add(context.sectionTitle("Dock style"), top = 20)
+        body.addView(context.choiceChips(listOf("A  Solid capsule", "B  Filled icon"), if (shell.prefs.getBoolean(AppShell.PREF_DOCK_B, false)) 1 else 0) { shell.setDockStyleB(it == 1) })
     }
+
+    private fun details(m: Model) = shell.push(Sheet(shell, m.name) { _ ->
+        fun line(name: String, value: String) = addView(fact(name, value), lp(MATCH, WRAP, start = 20, end = 20))
+        line("Status", "Not downloaded")
+        line("Size", m.size)
+        line("Address", "Not set")
+        line("SHA-256", "Not set")
+        line("Load time", "–")
+        line("Time per face", "–")
+        addView(context.row {
+            gravity = android.view.Gravity.TOP
+            addView(context.iconAction(R.drawable.ic_download, "Download") { shell.notBuilt() }, lp(0, WRAP, 1f))
+            addView(context.iconAction(R.drawable.ic_open, "Load file") { shell.notBuilt() }, lp(0, WRAP, 1f))
+            addView(context.iconAction(R.drawable.ic_delete, "Delete", context.getColor(R.color.delete)) { shell.notBuilt() }, lp(0, WRAP, 1f))
+        }, lp(MATCH, WRAP, start = 8, end = 8, top = 8))
+        addView(context.secondary("A new matching model means scanning every face again."), lp(MATCH, WRAP, start = 20, end = 20, top = 4))
+    })
 }
 
 class AboutPage(shell: AppShell) : PageScreen(shell, "About") {

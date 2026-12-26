@@ -8,7 +8,6 @@ import android.util.Log
 import android.util.SparseArray
 import android.view.Choreographer
 import android.view.MotionEvent
-import android.view.ScaleGestureDetector
 import android.view.View
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -17,6 +16,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.ui.AppShell
+import dev.sabahat.photos.ui.PinchDetector
 import dev.sabahat.photos.ui.Screen
 import dev.sabahat.photos.ui.settings.SettingsScreen
 import java.time.LocalDate
@@ -105,11 +105,12 @@ class GalleryView(
     private var morphPitch = 0f
     private var scrolledWhileMorphing = 0f
 
-    private val detector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean { beginPinch(detector.focusX, detector.focusY); return true }
-        override fun onScale(detector: ScaleGestureDetector): Boolean { pinchBy(detector.scaleFactor); return true }
-        override fun onScaleEnd(detector: ScaleGestureDetector) = endPinch()
-    }).also { it.isQuickScaleEnabled = false }
+    private val pinch = PinchDetector(context, object : PinchDetector.Listener {
+        override fun onBegin(x: Float, y: Float) = beginPinch(x, y)
+        override fun onPinch(factor: Float, x: Float, y: Float) = pinchBy(factor)
+        override fun onEnd() = endPinch()
+    })
+    private var pinchOwnsTouch = false
 
     private val scrollListener = object : RecyclerView.OnScrollListener() {
         override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
@@ -192,10 +193,20 @@ class GalleryView(
         fast.trackBottomInset = bottom + (8 * d).toInt()
     }
 
-    // ---------------------------------------------------------------- touch: the detector watches the
-    // unscaled parent so its scale factor is not distorted by the grid's own scaling.
-    override fun onInterceptTouchEvent(e: MotionEvent): Boolean { detector.onTouchEvent(e); return detector.isInProgress }
-    override fun onTouchEvent(e: MotionEvent): Boolean { detector.onTouchEvent(e); return true }
+    // ---------------------------------------------------------------- touch: the pinch sees every event first,
+    // so it also works when one finger was already scrolling. From then on the grid gets nothing until all are up.
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) pinchOwnsTouch = false
+        pinch.onTouchEvent(e)
+        if (pinch.active && !pinchOwnsTouch) {
+            pinchOwnsTouch = true
+            val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+        }
+        return pinchOwnsTouch || super.dispatchTouchEvent(e)
+    }
+    override fun onTouchEvent(e: MotionEvent) = true
 
     // ---------------------------------------------------------------- pinch
 

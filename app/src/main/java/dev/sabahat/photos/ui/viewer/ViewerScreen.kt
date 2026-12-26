@@ -24,15 +24,24 @@ import dev.sabahat.photos.ui.grid.HeaderOverlay
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sqrt
 
 /**
- * Photo viewer, always black. Works: swiping, the thumbnail strip, tap to hide the controls, swipe up for details,
- * swipe down to close. Design only: every action, copies, and (M2.1) zoom and the photo growing from its tile.
+ * Photo viewer, always black. Works: swiping, zoom, the thumbnail strip, tap to hide the controls, swipe up for
+ * details, swipe down to close. Design only: every action and copies. The photo growing from its tile is M2.1.
  */
 class ViewerScreen(private val shell: AppShell, private val ids: LongArray, private var index: Int) : Screen(shell.context) {
     override val darkTop = true
     private val worker = Executors.newSingleThreadExecutor()
-    private val pager = RecyclerView(context)
+    private var closed = false
+    private val pager: RecyclerView = object : RecyclerView(context) {
+        // Before anything else: a zoomed photo keeps its touches from the RecyclerView, but not from the gestures.
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            fingers = if (e.actionMasked == MotionEvent.ACTION_DOWN) 1 else max(fingers, e.pointerCount)
+            gestures.onTouchEvent(e)
+            return super.dispatchTouchEvent(e)
+        }
+    }
     private val strip = RecyclerView(context)
     private val header = HeaderOverlay(context, "", onPhotos = true, onBack = { shell.pop() })
     private val bottomBar = context.column { setBackgroundColor(0xCC000000.toInt()); isClickable = true }
@@ -43,14 +52,19 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
     private val heart: ImageView
     private val thumb = dp(46)
 
+    private var fingers = 0 // most fingers down at once in this gesture
+
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-        override fun onSingleTapUp(e: MotionEvent): Boolean { toggleChrome(); return true }
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean { toggleChrome(); return true }
+        override fun onDoubleTap(e: MotionEvent): Boolean { current()?.toggleZoom(e.x, e.y); return true }
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-            if (abs(vy) < 1.5f * abs(vx) || abs(vy) < dp(400)) return false
+            if (fingers > 1 || current()?.isZoomed == true || abs(vy) < 1.5f * abs(vx) || abs(vy) < dp(400)) return false
             if (vy > 0) shell.pop() else showDetails()
             return true
         }
     })
+
+    private fun current(): ZoomImageView? = pager.findViewHolderForAdapterPosition(index)?.itemView as? ZoomImageView
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -61,9 +75,6 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
             itemAnimator = null
             overScrollMode = OVER_SCROLL_NEVER
             PagerSnapHelper().attachToRecyclerView(this)
-            addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-                override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean { gestures.onTouchEvent(e); return false }
-            })
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                     if (dx == 0 || rv.scrollState == RecyclerView.SCROLL_STATE_IDLE || rv.width == 0) return
@@ -105,16 +116,7 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
             addView(strip, LayoutParams(MATCH, MATCH))
             addView(View(context).apply { background = context.rounded(0, 2, Color.WHITE) }, LayoutParams(thumb, MATCH, Gravity.CENTER)) // current photo
         }, bottomBar.lp(MATCH, 58, top = 8))
-        fun action(icon: Int, name: String, color: Int = Color.WHITE, onClick: () -> Unit) = context.column {
-            gravity = Gravity.CENTER
-            minimumHeight = dp(60)
-            background = context.ripple(null, 16)
-            addView(context.icon(icon, color), lp(24, 24))
-            addView(context.label(name, 11, color).singleLine(), lp(WRAP, WRAP, top = 4))
-            contentDescription = name
-            asButton()
-            setOnClickListener { onClick() }
-        }
+        fun action(icon: Int, name: String, color: Int = Color.WHITE, onClick: () -> Unit) = context.iconAction(icon, name, color, onClick)
         val fav = action(R.drawable.ic_heart, "Favourite") { toggleFavourite() }
         heart = fav.getChildAt(0) as ImageView
         bottomBar.addView(context.row {
@@ -140,6 +142,9 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
         }
     }
 
+    /** For [ZoomDemo]. */
+    internal fun state() = "photo=$index ${current()?.state()}"
+
     private fun centred(rv: RecyclerView): Int? =
         rv.findChildViewUnder(rv.width / 2f, rv.height / 2f)?.let { rv.getChildAdapterPosition(it) }?.takeIf { it >= 0 }
 
@@ -147,13 +152,17 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
         (strip.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(index, 0)
     }
 
+    /** Work off the main thread. A closing viewer can still be scrolling, so late work is dropped, not refused. */
+    private fun background(block: () -> Unit) { if (!closed) worker.execute(block) }
+
     private fun setIndex(i: Int) {
+        if (i != index) current()?.reset()
         index = i
         favourite = false
         heart.setImageResource(R.drawable.ic_heart)
         val id = ids[i]
-        worker.execute {
-            if (ids[index] != id) return@execute // already swiped on
+        background {
+            if (ids[index] != id) return@background // already swiped on
             val d = PhotoDetails.load(context.contentResolver, id)
             post {
                 if (ids[index] != id) return@post
@@ -193,16 +202,13 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
             line("Place", "Comes with Places")
             line("People", "Comes with People")
             addView(View(context).apply { setBackgroundColor(context.getColor(R.color.dock_outline)) }, lp(MATCH, 1, top = 16, bottom = 4))
-            listOf("Set as wallpaper", "Print", "Remove location", "Pin an app").forEach { name ->
-                addView(context.label(name, 16).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    minHeight = dp(52)
-                    setPadding(dp(20), 0, dp(20), 0)
-                    background = context.ripple(null, 0)
-                    asButton()
-                    setOnClickListener { shell.notBuilt() }
-                }, lp(MATCH, WRAP))
-            }
+            addView(context.row {
+                gravity = Gravity.TOP
+                listOf(
+                    R.drawable.ic_wallpaper to "Wallpaper", R.drawable.ic_print to "Print",
+                    R.drawable.ic_location_off to "Remove location", R.drawable.ic_pin to "Pin an app",
+                ).forEach { (icon, name) -> addView(context.iconAction(icon, name) { shell.notBuilt() }, lp(0, WRAP, 1f)) }
+            }, lp(MATCH, WRAP, start = 8, end = 8))
         })
     }
 
@@ -212,7 +218,12 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
         bottomBar.setPadding(0, 0, 0, bottom + dp(4))
     }
 
-    override fun onRemoved() { worker.shutdownNow() }
+    override fun onRemoved() {
+        closed = true
+        pager.stopScroll()
+        strip.stopScroll()
+        worker.shutdownNow()
+    }
 
     // ----------------------------------------------------------------
 
@@ -220,30 +231,33 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
 
     private inner class Pages : RecyclerView.Adapter<Holder>() {
         override fun getItemCount() = ids.size
-        override fun onCreateViewHolder(parent: ViewGroup, type: Int) = Holder(ImageView(context).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
+        override fun onCreateViewHolder(parent: ViewGroup, type: Int) = Holder(ZoomImageView(context).apply {
             layoutParams = RecyclerView.LayoutParams(MATCH, MATCH)
         })
         override fun onBindViewHolder(h: Holder, position: Int) {
             val id = ids[position]
             h.image.contentDescription = "Photo ${position + 1} of ${ids.size}"
             h.image.tag = id
-            h.image.setImageBitmap(shell.loader.cachedAnySize(id))
-            worker.execute {
-                if (h.image.tag != id) return@execute
-                val bmp = decode(id) ?: return@execute
-                post { if (h.image.tag == id) h.image.setImageBitmap(bmp) }
+            val image = h.image as ZoomImageView
+            image.show(shell.loader.cachedAnySize(id))
+            fun load(sharp: Boolean) = background {
+                if (image.tag != id) return@background
+                val bmp = decode(id, sharp) ?: return@background
+                post { if (image.tag == id) image.sharpen(bmp) }
             }
+            load(sharp = false)
+            image.onZoomStart = { load(sharp = true) }
         }
         override fun onViewRecycled(h: Holder) { h.image.tag = null; h.image.setImageDrawable(null) }
     }
 
-    /** The photo at screen size. */
-    private fun decode(id: Long): Bitmap? = try {
+    /** The photo at screen size, or [sharp]: for zooming, as large as 12 megapixels. */
+    private fun decode(id: Long, sharp: Boolean): Bitmap? = try {
         val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
         val m = resources.displayMetrics
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { dec, info, _ ->
-            val f = max(info.size.width / m.widthPixels.toFloat(), info.size.height / m.heightPixels.toFloat())
+            val f = if (sharp) sqrt(info.size.width.toFloat() * info.size.height / 12_000_000f)
+            else max(info.size.width / m.widthPixels.toFloat(), info.size.height / m.heightPixels.toFloat())
             if (f > 1f) dec.setTargetSize((info.size.width / f).toInt().coerceAtLeast(1), (info.size.height / f).toInt().coerceAtLeast(1))
         }
     } catch (_: Exception) { null }

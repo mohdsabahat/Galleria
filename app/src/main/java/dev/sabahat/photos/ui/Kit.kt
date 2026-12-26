@@ -85,6 +85,19 @@ fun Context.button(text: String, primary: Boolean = true, onClick: () -> Unit) =
     setOnClickListener { onClick() }
 }
 
+/** Icon with a short label underneath, for a row of actions. */
+fun Context.iconAction(icon: Int, name: String, color: Int = getColor(R.color.text), onClick: () -> Unit) = column {
+    gravity = Gravity.CENTER_HORIZONTAL
+    minimumHeight = dp(64)
+    setPadding(dp(4), dp(10), dp(4), dp(8))
+    background = ripple(null, 16)
+    addView(icon(icon, color), lp(24, 24))
+    addView(label(name, 11, color).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER }, lp(WRAP, WRAP, top = 4))
+    contentDescription = name
+    asButton()
+    setOnClickListener { onClick() }
+}
+
 /** 36 dp pill in a 48 dp touch target. */
 fun Context.chip(text: String, selected: Boolean = false, iconRes: Int = 0, trailing: Int = 0, onClick: () -> Unit) = label(text, 14).apply {
     gravity = Gravity.CENTER_VERTICAL

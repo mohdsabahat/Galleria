@@ -24,12 +24,15 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
     private val header = HeaderOverlay(context, "People", onPhotos = false)
     private val body = context.column {}
     private val scroll = ScrollView(context).apply { clipToPadding = false; isFillViewport = true; addView(body, LayoutParams(MATCH, WRAP)) }
+    private val map = PanView(context)
+    private val questions: View
     private val switch: View
     private var bubbles = shell.prefs.getBoolean("people_bubbles", true)
 
     init {
         setBackgroundColor(context.getColor(R.color.background))
         addView(scroll, LayoutParams(MATCH, MATCH))
+        addView(map, LayoutParams(MATCH, MATCH))
         addView(header, LayoutParams(MATCH, WRAP))
         switch = header.addAction(R.drawable.ic_cards, "Show as grid") {
             bubbles = !bubbles
@@ -37,34 +40,42 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
             fill()
         }
         header.addAction(R.drawable.ic_settings, "Settings") { shell.push(SettingsScreen(shell)) }
+        questions = questionCard()
+        addView(questions, fp(MATCH, WRAP, start = 16, end = 16))
         fill()
     }
 
     /** Rebuild; also called after the grouping switch or a person's name changed. */
     fun fill() {
         body.removeAllViews()
+        map.removeAllViews()
         val on = shell.prefs.getBoolean(PREF_GROUPING, true)
         switch.visibility = if (on) View.VISIBLE else View.GONE
+        map.visibility = if (on && bubbles) View.VISIBLE else View.GONE
+        scroll.visibility = if (on && bubbles) View.GONE else View.VISIBLE
+        questions.visibility = if (on) View.VISIBLE else View.GONE
+        placeInsets()
         header.setSubtitle(if (on) "Sample data" else "")
         if (!on) { fillOptIn(); return }
         (switch as ImageView).setImageResource(if (bubbles) R.drawable.ic_cards else R.drawable.ic_bubbles)
         switch.contentDescription = if (bubbles) "Show as grid" else "Show as bubbles"
 
-        body.addView(context.row {
-            background = context.ripple(context.rounded(context.getColor(R.color.surface), 16), 16)
-            setPadding(dp(16), dp(10), dp(12), dp(10))
-            minimumHeight = dp(64)
-            addView(context.column {
-                addView(context.label("4 quick questions", 15, bold = true))
-                addView(context.secondary("Are these the same person?"))
-            }, lp(0, WRAP, 1f))
-            addView(context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)))
-            asButton()
-            setOnClickListener { shell.push(ReviewScreen(shell)) }
-        }, body.lp(MATCH, WRAP, start = 16, end = 16, top = 4, bottom = 12))
-
         val people = shell.samples.people
-        if (bubbles) body.addView(BubbleCloud(shell, people, ::open), body.lp(MATCH, WRAP)) else fillCards(people)
+        if (bubbles) { map.addView(BubbleCloud(shell, people, map, ::open)) } else fillCards(people)
+    }
+
+    /** Floats over the bubbles and cards. */
+    private fun questionCard() = context.row {
+        background = context.ripple(context.rounded(context.getColor(R.color.surface), 16), 16)
+        setPadding(dp(16), dp(10), dp(12), dp(10))
+        minimumHeight = dp(64)
+        addView(context.column {
+            addView(context.label("4 quick questions", 15, bold = true))
+            addView(context.secondary("Are these the same person?"))
+        }, lp(0, WRAP, 1f))
+        addView(context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)))
+        asButton()
+        setOnClickListener { shell.push(ReviewScreen(shell)) }
     }
 
     private fun open(p: Person) = shell.push(PersonScreen(shell, p) { fill() })
@@ -107,16 +118,40 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         }, LinearLayout.LayoutParams(MATCH, 0, 1f))
     }
 
+    private var top = 0
+    private var bottom = 0
+
     override fun onInsets(top: Int, bottom: Int) {
-        header.setTopInset(top)
-        scroll.setPadding(0, top + dp(HeaderOverlay.CONTENT_DP), 0, bottom + dp(8))
+        this.top = top
+        this.bottom = bottom
+        placeInsets()
+    }
+
+    private fun placeInsets() {
+        val card = if (questions.visibility == View.VISIBLE) dp(80) else 0
+        val headerBottom = top + dp(HeaderOverlay.CONTENT_DP)
+        header.setTopInset(top, card)
+        (questions.layoutParams as LayoutParams).topMargin = headerBottom + dp(4)
+        scroll.setPadding(0, headerBottom + card, 0, bottom + dp(8))
+        val mapTop = headerBottom + card
+        val mapBottom = bottom + dp(8)
+        if (map.insetTop != mapTop || map.insetBottom != mapBottom) {
+            map.insetTop = mapTop
+            map.insetBottom = mapBottom
+            map.recentre() // otherwise stay where the owner left it
+        }
+        requestLayout()
     }
 
     companion object { const val PREF_GROUPING = "face_grouping" }
 }
 
-/** Packed circles: most photographed person largest and central, diameter grows with the square root of the count. */
-class BubbleCloud(shell: AppShell, private val people: List<Person>, onOpen: (Person) -> Unit) : ViewGroup(shell.context) {
+/**
+ * Packed circles: most photographed person largest and central, diameter grows with the square root of the count.
+ * As wide as the screen when everybody fits on it. Otherwise wider as well as higher, in the shape of the screen,
+ * so nobody is far from the middle; [frame] then lets it be dragged in every direction.
+ */
+class BubbleCloud(shell: AppShell, private val people: List<Person>, private val frame: PanView, onOpen: (Person) -> Unit) : ViewGroup(shell.context) {
     private class Spot(val x: Float, val y: Float, val r: Float)
 
     private val labelH = dp(20)
@@ -158,25 +193,41 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, onOpen: (Pe
                 val fits = x - r >= -width / 2f && x + r <= width / 2f
                 if (fits && placed.none { hypot(it.x - x, it.y - y) < it.r + r }) { placed += Spot(x, y, r); break }
                 angle += 0.12f
-                if (angle > 400f) { placed += Spot(0f, placed.maxOf { it.y + it.r } + r, r); break }
+                if (angle > 400f) { placed += Spot(0f, (placed.maxOfOrNull { it.y + it.r } ?: 0f) + r, r); break }
             }
         }
         val top = placed.minOf { it.y - it.r }
         return placed.map { Spot(it.x + width / 2f, it.y - top, it.r) }
     }
 
+    private var packedFor = 0L
+
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val w = MeasureSpec.getSize(widthSpec)
-        spots = pack(w)
+        val screenW = frame.measuredWidth
+        val screenH = (frame.measuredHeight - frame.insetTop - frame.insetBottom).coerceAtLeast(dp(200))
+        if (screenW == 0) { setMeasuredDimension(0, 0); return }
+        val key = screenW.toLong() shl 32 or screenH.toLong()
+        if (key != packedFor) {
+            packedFor = key
+            packedW = screenW
+            spots = pack(packedW)
+            while (packedH() > screenH * (packedW / screenW.toFloat()) && packedW < screenW * 4) {
+                packedW = packedW * 5 / 4
+                spots = pack(packedW)
+            }
+        }
         for (i in 0 until childCount) {
             val d = diameter(people[i]).toInt()
             getChildAt(i).measure(MeasureSpec.makeMeasureSpec(max(d, dp(88)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(d + labelH, MeasureSpec.EXACTLY))
         }
-        setMeasuredDimension(w, ceil(spots.maxOf { it.y + it.r }).toInt())
+        setMeasuredDimension(packedW, max(packedH(), 1))
     }
 
+    private var packedW = 0
+    private fun packedH() = ceil(spots.maxOf { it.y + it.r }).toInt()
+
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        for (i in 0 until childCount) {
+        for (i in spots.indices) {
             val c = getChildAt(i)
             val x = (spots[i].x - c.measuredWidth / 2f).toInt()
             val y = (spots[i].y - c.measuredHeight / 2f).toInt()

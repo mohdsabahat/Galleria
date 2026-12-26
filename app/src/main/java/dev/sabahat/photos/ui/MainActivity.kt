@@ -13,9 +13,10 @@ import dev.sabahat.photos.R
 import dev.sabahat.photos.data.PhotoRepository
 import dev.sabahat.photos.data.ThumbnailLoader
 import dev.sabahat.photos.ui.grid.GalleryView
+import dev.sabahat.photos.ui.viewer.ZoomDemo
 
 /**
- * Entry point. Extras for testing: span (int), stress (boolean: repeat photos up to 10,000), pinchdemo (boolean), facebench (boolean).
+ * Entry point. Extras for testing: span (int), stress (boolean: repeat photos up to 10,000), pinchdemo (boolean), zoomdemo (boolean), facebench (boolean).
  */
 class MainActivity : Activity() {
     private var shell: AppShell? = null
@@ -70,6 +71,7 @@ class MainActivity : Activity() {
                 if (photos.size == 0) { showMessage(R.string.no_photos); return@runOnUiThread }
                 val pinchDemo = intent.getBooleanExtra("pinchdemo", false)
                 shell = AppShell(this, photos, ThumbnailLoader(this, 400)) { GalleryView(it, span, stress, pinchDemo) }.also { setContentView(it) }
+                if (intent.getBooleanExtra("zoomdemo", false)) shell?.let { s -> s.postDelayed({ ZoomDemo(s).run() }, 1000) }
             }
         }.start()
     }
