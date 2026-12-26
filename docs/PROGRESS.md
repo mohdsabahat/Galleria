@@ -8,7 +8,7 @@
 - No GitHub remote yet.
 
 ## Face grouping
-v2 grouping fixes the split/mixed/junk problems you reported (D-18). Review `clusters_v2.html` (same folder as before).
+v3 grouping (D-19) asks yes/no on borderline pairs instead of guessing. Review `clusters_v3.html` (same folder as before).
 
 ## Next step
 1. D-16 approved. Optionally review `clusters_v2.html`.

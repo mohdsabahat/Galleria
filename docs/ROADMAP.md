@@ -24,7 +24,7 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☐ M3.2 Places: offline map, place groups
 
 ## M4 People
-- ☐ M4.1 Face grouping + review (yes/no, remembered)
+- ☐ M4.1 Face grouping + review (yes/no, remembered): port `tools/faces/cluster_faces.py` (D-19) to Kotlin
 - ☐ M4.2 Bubbles/grid views, person page, Solo/+1/+2/Group chips
 - ☐ **F1 Relations** (approved): mark yourself as "Me"; set each person's relation (partner, child, parent, sibling, relative, friend, colleague, other). Enables: search "my sister", "family" filter/chips, relation-grouped People view, "just me + partner" photos, auto smart albums (Family, Friends), age/birthday reminders later.
 
