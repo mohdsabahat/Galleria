@@ -3,17 +3,18 @@
 **Updated:** 2026-12-26
 
 ## Current state
-- M0.1 grid speed: pass (D-15). M0.2 face stack: pass with caveats (D-16). The app on `main` is still the grid spike.
-- LiteRT + FaceBench code lives only on branch `spike/m0.2-faces`; `main` has the tools in `tools/faces/`.
+- Spikes done: M0.1 grid speed (D-15), M0.2 face stack (D-16), face grouping v3 (D-19), M0.3 text/labels (D-20).
+- The app on `main` is still the grid spike. Spike branches (not merged): `spike/m0.2-faces`, `spike/m0.3-text`.
 - No GitHub remote yet.
 
-## Face grouping
-v3 grouping (D-19) asks yes/no on borderline pairs instead of guessing. Review `clusters_v3.html` (same folder as before).
+## Decision needed (D-20)
+ML Kit text + labels work well but cost ~15 MB of APK; the open ImageNet label model was unusable on personal photos.
+Pick: (a) accept ~15 MB APK, Latin text + labels only (recommended), or (b) run M0.4 to try smaller open options.
 
 ## Next step
-1. D-16 approved. Optionally review `clusters_v2.html`.
-2. Ask Claude Code: "Do task M0.3 in docs/ROADMAP.md" (text and label models without Play services).
-3. Then M1.2 (real grid), M1.3 (dock), M1.4 (live updates animation).
+1. Answer the D-20 size question.
+2. Then M1.2 (real grid), M1.3 (dock), M1.4 (live updates animation).
+3. Review `clusters_v3.html` (face grouping) whenever convenient.
 
 ## To do on your side
 - Create a GitHub repo, `git remote add origin ...`, push `main`.
