@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicLong
  * Loads thumbnails off the main thread with a newest-request-first queue.
  * Priority 0 = visible tile, 1 = preload. Android's MediaProvider keeps the on-disk thumbnail cache.
  */
-class ThumbnailLoader(context: Context, private val sizePx: Int) {
+class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
     private val cr = context.applicationContext.contentResolver
     private val memory = object : LruCache<Long, Bitmap>(MEMORY_BYTES) {
         override fun sizeOf(key: Long, value: Bitmap) = value.byteCount
@@ -42,6 +42,7 @@ class ThumbnailLoader(context: Context, private val sizePx: Int) {
 
     class Task(
         val id: Long,
+        val size: Int,
         val priority: Int,
         val seq: Long,
         val onDone: ((Bitmap) -> Unit)?,
@@ -64,18 +65,22 @@ class ThumbnailLoader(context: Context, private val sizePx: Int) {
         }
     }
 
-    fun cached(id: Long): Bitmap? = memory.get(id)
+    /** Cache is keyed by photo and size bucket; a larger cached thumbnail also satisfies a smaller request. */
+    fun cached(id: Long): Bitmap? {
+        for (b in bucket(sizePx)..2) memory.get(key(id, b))?.let { return it }
+        return null
+    }
     fun averageColor(id: Long): Int? = colors[id]
 
     fun load(id: Long, onDone: (Bitmap) -> Unit): Task =
-        Task(id, 0, seq.incrementAndGet(), onDone).also { queue.add(it) }
+        Task(id, sizePx, 0, seq.incrementAndGet(), onDone).also { queue.add(it) }
 
     /** Replace the current preload window. Stale preloads are dropped. */
     fun setPreload(ids: List<Long>) {
         queue.removeIf { if (it.priority == 1) { inFlightPreloads.remove(it.id); true } else false }
         for (id in ids) {
-            if (memory.get(id) == null && inFlightPreloads.add(id)) {
-                queue.add(Task(id, 1, seq.incrementAndGet(), null))
+            if (cached(id) == null && inFlightPreloads.add(id)) {
+                queue.add(Task(id, sizePx, 1, seq.incrementAndGet(), null))
             }
         }
     }
@@ -85,7 +90,7 @@ class ThumbnailLoader(context: Context, private val sizePx: Int) {
         val bmp = try {
             cr.loadThumbnail(
                 ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, task.id),
-                Size(sizePx, sizePx),
+                Size(task.size, task.size),
                 task.signal,
             )
         } catch (e: Exception) {
@@ -93,7 +98,7 @@ class ThumbnailLoader(context: Context, private val sizePx: Int) {
         }
         inFlightPreloads.remove(task.id)
         if (bmp == null) return
-        memory.put(task.id, bmp)
+        memory.put(key(task.id, bucket(task.size)), bmp)
         colors.putIfAbsent(task.id, Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0))
         synchronized(latencies) { latencies.add(SystemClock.uptimeMillis() - task.queuedAt) }
         val done = task.onDone ?: return
@@ -126,6 +131,9 @@ class ThumbnailLoader(context: Context, private val sizePx: Int) {
             }
         } catch (_: Exception) {}
     }
+
+    private fun bucket(px: Int) = when { px <= 256 -> 0; px <= 512 -> 1; else -> 2 }
+    private fun key(id: Long, bucket: Int) = id * 4 + bucket
 
     private companion object {
         const val WORKERS = 3

@@ -6,7 +6,7 @@ PKG=dev.sabahat.photos
 adb shell am force-stop $PKG
 [ "$2" = 1 ] && { adb shell pm clear $PKG >/dev/null; adb shell pm grant $PKG android.permission.READ_MEDIA_IMAGES; }
 adb logcat -c
-adb shell am start -n $PKG/.ui.MainActivity --ei span $1 >/dev/null; sleep 6
+adb shell am start -n $PKG/.ui.MainActivity --ei span $1 --ez stress true >/dev/null; sleep 6
 adb shell dumpsys gfxinfo $PKG reset >/dev/null
 for i in $(seq 1 ${3:-40}); do adb shell input swipe 600 700 600 2300 70; done
 sleep 3
