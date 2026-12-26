@@ -5,8 +5,8 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 ## M0 Spikes (can change the plan)
 - ☑ M0.1 Grid speed: 10k photos, no dropped frames or empty tiles — PASS on Redmi Note 13 Pro (see DECISIONS D-15)
 - ☑ M0.2 Face stack without Play services — PASS (D-16, grouping tuned in D-18). Spike code on branch `spike/m0.2-faces`
-- ☑ M0.3 Text/label models without Play services: measured, **decision needed on size (D-20)**. Spike code on branch `spike/m0.3-text`
-- ☐ M0.4 (optional, only if you want a smaller APK) open alternatives: Tesseract or PaddleOCR for text; MobileCLIP-style zero-shot tags (downloaded model; also enables "dog jumping" search later)
+- ☑ M0.3 Text/label models: measured, **deferred (D-21)**. Spike code kept on branch `archive/m0.3-text-ocr-labels`
+- ⏸ M0.4 (deferred) open alternatives: Tesseract or PaddleOCR for text; MobileCLIP-style zero-shot tags (downloaded model; also enables "dog jumping" search later)
 
 ## M1 Foundation
 - ☑ M1.1 Project scaffold, themes (light/dark), string for name (builds; release APK 88 KB)
@@ -31,7 +31,7 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 
 ## M5 Search
 - ☐ M5.1 Search UI + chips, AND matching, multi-name people
-- ☐ M5.2 Text and things search
+- ⏸ M5.2 Text and things search (deferred, D-21)
 
 ## M6 Backup & Dev mode
 - ☐ M6.1 Encrypted versioned backup/restore (include relations)

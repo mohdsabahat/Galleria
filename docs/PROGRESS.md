@@ -3,19 +3,16 @@
 **Updated:** 2026-12-26
 
 ## Current state
-- Spikes done: M0.1 grid speed (D-15), M0.2 face stack (D-16), face grouping v3 (D-19), M0.3 text/labels (D-20).
-- The app on `main` is still the grid spike. Spike branches (not merged): `spike/m0.2-faces`, `spike/m0.3-text`.
+- Spikes done and decided: M0.1 grid speed (D-15), M0.2 face stack (D-16, merged to `main`), face grouping v3 (D-19). M0.3 text/labels measured and deferred (D-21).
+- `main` = grid spike + LiteRT + face benchmark code. APK 2.1 MB.
+- Branch `archive/m0.3-text-ocr-labels` is kept for reference, never merged.
 - No GitHub remote yet.
 
-## Decision needed (D-20)
-ML Kit text + labels work well but cost ~15 MB of APK; the open ImageNet label model was unusable on personal photos.
-Pick: (a) accept ~15 MB APK, Latin text + labels only (recommended), or (b) run M0.4 to try smaller open options.
-
 ## Next step
-1. Answer the D-20 size question.
-2. Then M1.2 (real grid), M1.3 (dock), M1.4 (live updates animation).
-3. Review `clusters_v3.html` (face grouping) whenever convenient.
+Ask Claude Code: "Do task M1.2 in docs/ROADMAP.md" (the real grid: continuous, bottom-anchored, pinch zoom 2-6, header overlay).
+Then M1.3 (dock, you pick tab style A or B on the phone), M1.4 (live-update animation), then the design approval gate.
 
 ## To do on your side
 - Create a GitHub repo, `git remote add origin ...`, push `main`.
 - For releases, add secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (D-14). Back up the keystore.
+- Optional: review `clusters_v3.html` (face grouping).
