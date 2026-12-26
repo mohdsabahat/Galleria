@@ -7,9 +7,12 @@
 - LiteRT + FaceBench code lives only on branch `spike/m0.2-faces`; `main` has the tools in `tools/faces/`.
 - No GitHub remote yet.
 
+## Face grouping
+v2 grouping fixes the split/mixed/junk problems you reported (D-18). Review `clusters_v2.html` (same folder as before).
+
 ## Next step
-1. You: open the face contact sheet (path in chat) and say if the clusters look right; approve or reject D-16.
-2. Then ask Claude Code: "Do task M0.3 in docs/ROADMAP.md" (text and label models without Play services).
+1. D-16 approved. Optionally review `clusters_v2.html`.
+2. Ask Claude Code: "Do task M0.3 in docs/ROADMAP.md" (text and label models without Play services).
 3. Then M1.2 (real grid), M1.3 (dock), M1.4 (live updates animation).
 
 ## To do on your side

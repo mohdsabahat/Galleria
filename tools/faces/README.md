@@ -3,5 +3,6 @@ Needs Python 3.10 venv with: torch, timm, onnx, onnxruntime, onnxsim, onnx2tf, t
 1. `export_edgeface.py` — weights (HF `Idiap/EdgeFace-XS-GAMMA`) + code (GitHub `otroshi/edgeface`) → ONNX. Swaps GELU to tanh (exact GELU needs TF select ops).
 2. `onnxsim edgeface.onnx edgeface_sim.onnx`, then `convert_to_tflite.py` → float32/float16 TFLite.
 3. `quantize.py` → dynamic int8 (2.3 MB). Full int8 fails at runtime (DIV zero-point), don't use.
-4. `pull_sample.sh`, `detect_align.py` (BlazeFace short range, `--tiles` finds ~2x faces), `evaluate.py` → fidelity numbers + `clusters.html` for eyeballing.
+4. `embed_cache.py` (embeddings + mirrored), `cluster_faces.py` (grouping v2, see D-18), `contact_sheet.py` (HTML to eyeball).
+5. `pull_sample.sh`, `detect_align.py` (BlazeFace short range, `--tiles` finds ~2x faces), `evaluate.py` → fidelity numbers + `clusters.html` for eyeballing.
 Photos and crops are personal: keep them out of the repo.
