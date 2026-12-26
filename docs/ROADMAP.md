@@ -9,7 +9,8 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 
 ## M1 Foundation
 - ☑ M1.1 Project scaffold, themes (light/dark), string for name (builds; release APK 88 KB)
-- ☐ M1.2 Grid: continuous, bottom-anchored, pinch 2–6, header overlay. Start from the M0.1 spike code; add own small-thumbnail disk cache to cut blank tiles at 5–6 columns
+- ☐ M1.2 Grid: continuous, bottom-anchored, pinch 2–6, header overlay. Start from the M0.1 spike code; only if still needed, add a capped (≤64 MB, in cache dir) small-thumbnail cache to cut blank tiles at 5–6 columns
+- ☐ M1.4 Live updates: when new media appears while the app is open (MediaStore observer), animate it in and smoothly shift existing tiles (item animator; keep it cheap, skip during fast scroll)
 - ☐ M1.3 Floating dock (360 dp max); build tab style A and B, owner picks
 - ☐ **Design approval gate**
 
