@@ -1,0 +1,15 @@
+# Architecture
+Single Gradle module `app` to start; split only when it hurts.
+
+## Layers
+- **ui/** Activities/Fragments, RecyclerView adapters, custom views (dock, bubbles). No logic beyond display.
+- **domain/** Plain Kotlin: use cases, search parser (AND matching), face grouping, duplicate detection.
+- **data/** MediaStore reader, Room DB (index: avg colour, hash, faces, places, text, labels, people+relations), thumbnail cache, backup file, model downloader.
+- **ml/** LiteRT runners behind interfaces (`FaceDetector`, `FaceEmbedder`, `TextReader`, `Labeler`) so models are swappable.
+
+## Rules
+- Photos identified by MediaStore ID in-app, by content fingerprint in backups.
+- Thumbnails: `loadThumbnail` once, disk cache, decode off main thread, cancel off-screen.
+- Indexing: background WorkManager-style job, pausable, lower priority than scrolling.
+- Dependencies: minimal; each >200 KB needs approval (DECISIONS).
+- No network except one-time model downloads (hosted on GitHub Release, SHA-256 verified).

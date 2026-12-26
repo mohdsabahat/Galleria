@@ -1,0 +1,45 @@
+# Roadmap
+Status: ☐ todo · ◐ doing · ☑ done · ⏸ blocked/later. Update status in this file only.
+Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), light/dark, small phone + tablet, works offline.
+
+## M0 Spikes (can change the plan)
+- ☐ M0.1 Grid speed: 10k photos, no dropped frames or empty tiles
+- ☐ M0.2 Face stack without Play services: detector + EdgeFace-XS int8 on LiteRT, 500 real photos; measure APK size
+- ☐ M0.3 Text/label models without Play services: size and quality check
+
+## M1 Foundation
+- ☑ M1.1 Project scaffold, themes (light/dark), string for name (builds; release APK 88 KB)
+- ☐ M1.2 Grid: continuous, bottom-anchored, pinch 2–6, header overlay
+- ☐ M1.3 Floating dock (360 dp max); build tab style A and B, owner picks
+- ☐ **Design approval gate**
+
+## M2 Viewer
+- ☐ M2.1 Viewer, strip, gestures, hero transition
+- ☐ M2.2 Actions + delete via system trash
+- ☐ M2.3 Exact copies (size, then SHA-256) with thumbnail+location list
+
+## M3 Indexing & Places
+- ☐ M3.1 Background, pausable indexer
+- ☐ M3.2 Places: offline map, place groups
+
+## M4 People
+- ☐ M4.1 Face grouping + review (yes/no, remembered)
+- ☐ M4.2 Bubbles/grid views, person page, Solo/+1/+2/Group chips
+- ☐ **F1 Relations** (approved): mark yourself as "Me"; set each person's relation (partner, child, parent, sibling, relative, friend, colleague, other). Enables: search "my sister", "family" filter/chips, relation-grouped People view, "just me + partner" photos, auto smart albums (Family, Friends), age/birthday reminders later.
+
+## M5 Search
+- ☐ M5.1 Search UI + chips, AND matching, multi-name people
+- ☐ M5.2 Text and things search
+
+## M6 Backup & Dev mode
+- ☐ M6.1 Encrypted versioned backup/restore (include relations)
+- ☐ M6.2 Developer mode for face model
+
+## M7 Polish
+- ☐ M7.1 A11y, tablet layout, predictive back, motion tuning vs iPhone
+
+## Tasks (unscheduled)
+- Test device: Redmi Note 13 Pro only
+- ☐ T1 **Logo + adaptive app icon** (no animated splash; system splash with icon only)
+- ☐ T2 Final app name
+- ☐ T3 Check India map borders before any public share

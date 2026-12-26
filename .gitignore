@@ -1,0 +1,24 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+captures/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS / secrets
+.DS_Store
+Thumbs.db
+.env
+.claude/settings.local.json
+
+# Models are downloaded at runtime, never committed
+*.tflite

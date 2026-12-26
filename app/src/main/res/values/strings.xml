@@ -1,0 +1,4 @@
+<resources>
+    <!-- The only place the (tentative) app name appears. -->
+    <string name="app_name">Memoria</string>
+</resources>

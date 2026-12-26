@@ -1,0 +1,14 @@
+# Decisions
+Format: ID · decision · why. Append new ones; mark old ones *superseded*.
+
+- **D-01** Kotlin + Views + RecyclerView, no Rust · simplest path to fast grid, small APK.
+- **D-02** Sideload only, no Play Store · store needs a fee; drops Play declarations, Play-policy work and Play-services APIs.
+- **D-03** *Confirmed 2026-12-26:* no Google Play services. Face detect/match, text, labels run on bundled LiteRT (TFLite) with open models, downloaded as data (SHA-256 checked). ML Kit **bundled** variants are the fallback if a spike fails · replaces handoff's "ML Kit via Play services". Size cost to be measured in spike M0.2.
+- **D-04** EdgeFace-XS weights are non-commercial · fine for personal use; replace before any distribution/sale.
+- **D-05** *Approved:* People get an optional **relation to the owner** (see ROADMAP F1) · unlocks relation search/filters/albums.
+- **D-06** minSdk 29; Android 10 delete falls back to confirm-and-delete · system trash needs 11.
+- **D-07** Models/data downloads: data only, never code; GitHub Release hosted · no code-injection risk.
+- **D-08** Name "Memoria" tentative (exists on Play) · irrelevant while sideloaded, still keep it in one string.
+- **D-09** Logo/icon: simple adaptive icon, **no splash screen** beyond the system one · avoids a slow-feeling launch.
+- **D-10** Test device is Redmi Note 13 Pro only (arm64) · release build ships arm64-v8a only to keep native libs small.
+- **D-11** Package `dev.sabahat.photos`, single module `app`, plain `Activity` + framework Material theme for now · no AppCompat/Material libs until needed.

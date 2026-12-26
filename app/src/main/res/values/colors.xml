@@ -1,0 +1,9 @@
+<resources>
+    <color name="background">#FFFFFF</color>
+    <color name="surface">#F2F2F2</color>
+    <color name="text">#111111</color>
+    <color name="text_secondary">#5E5E5E</color>
+    <color name="delete">#B3261E</color>
+    <color name="viewer_background">#000000</color>
+    <color name="icon_background">#111111</color>
+</resources>
