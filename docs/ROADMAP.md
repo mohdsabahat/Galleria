@@ -4,7 +4,7 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 
 ## M0 Spikes (can change the plan)
 - ☑ M0.1 Grid speed: 10k photos, no dropped frames or empty tiles — PASS on Redmi Note 13 Pro (see DECISIONS D-15)
-- ☐ M0.2 Face stack without Play services: detector + EdgeFace-XS int8 on LiteRT, 500 real photos; measure APK size
+- ☑ M0.2 Face stack without Play services — PASS with caveats (D-16). Spike code on branch `spike/m0.2-faces`
 - ☐ M0.3 Text/label models without Play services: size and quality check
 
 ## M1 Foundation
