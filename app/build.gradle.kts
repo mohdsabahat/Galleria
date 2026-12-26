@@ -40,6 +40,8 @@ android {
         }
     }
 
+    packaging { jniLibs { useLegacyPackaging = true } } // compress native libs in the APK
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -51,4 +53,5 @@ dependencies {
     // Every addition >200 KB needs approval (see docs/DECISIONS.md).
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.litert) // M0.2 spike: measuring size
 }
