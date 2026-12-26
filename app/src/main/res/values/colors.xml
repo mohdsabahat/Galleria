@@ -6,4 +6,8 @@
     <color name="delete">#B3261E</color>
     <color name="viewer_background">#000000</color>
     <color name="icon_background">#111111</color>
+    <color name="sheet">#FFFFFF</color>
+    <color name="dock">#FFFFFF</color>
+    <color name="dock_outline">#1F000000</color>
+    <color name="map_line">#DADADA</color>
 </resources>

@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
+import android.widget.ImageView
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -66,8 +67,8 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
     }
 
     /** Cache is keyed by photo and size bucket; a larger cached thumbnail also satisfies a smaller request. */
-    fun cached(id: Long): Bitmap? {
-        for (b in bucket(sizePx)..2) memory.get(key(id, b))?.let { return it }
+    fun cached(id: Long, size: Int = sizePx): Bitmap? {
+        for (b in bucket(size)..2) memory.get(key(id, b))?.let { return it }
         return null
     }
 
@@ -78,8 +79,17 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
     }
     fun averageColor(id: Long): Int? = colors[id]
 
-    fun load(id: Long, onDone: (Bitmap) -> Unit): Task =
-        Task(id, sizePx, 0, seq.incrementAndGet(), onDone).also { queue.add(it) }
+    fun load(id: Long, size: Int = sizePx, onDone: (Bitmap) -> Unit): Task =
+        Task(id, size, 0, seq.incrementAndGet(), onDone).also { queue.add(it) }
+
+    /** Show photo [id] in [view], at about [size] px. Safe with recycled views: a newer call replaces an older one. */
+    fun into(view: ImageView, id: Long, size: Int) {
+        (view.tag as? Task)?.cancel()
+        view.tag = null
+        val bmp = cached(id, size)
+        view.setImageBitmap(bmp ?: cachedAnySize(id))
+        if (bmp == null) view.tag = load(id, size) { view.setImageBitmap(it) }
+    }
 
     /** Replace the current preload window. Stale preloads are dropped. */
     fun setPreload(ids: List<Long>) {

@@ -10,17 +10,15 @@ import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import android.widget.FrameLayout
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
-import dev.sabahat.photos.data.Photos
-import dev.sabahat.photos.data.ThumbnailLoader
+import dev.sabahat.photos.ui.AppShell
+import dev.sabahat.photos.ui.Screen
+import dev.sabahat.photos.ui.settings.SettingsScreen
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -44,12 +42,14 @@ import kotlin.math.roundToInt
  * [stress] logs scroll metrics (tag GridSpike) for tools/bench-scroll.sh. [pinchDemo] plays a scripted pinch.
  */
 class GalleryView(
-    context: Context,
-    private val photos: Photos,
+    shell: AppShell,
     spanOverride: Int?,
     private val stress: Boolean,
     pinchDemo: Boolean,
-) : FrameLayout(context) {
+) : Screen(shell.context) {
+    override val darkTop = true
+    private val photos = shell.photos
+    private val loader = shell.loader
     private val d = resources.displayMetrics.density
     private val prefs = context.getSharedPreferences("grid", Context.MODE_PRIVATE)
     private val widthDp = resources.displayMetrics.widthPixels / d
@@ -60,8 +60,7 @@ class GalleryView(
     private var span = (spanOverride ?: prefs.getInt(PREF_SPAN, defaultSpan)).coerceIn(minSpan, maxSpan)
     private val gap = (1.5f * d).roundToInt()
 
-    private val loader = ThumbnailLoader(context, tilePx())
-    private val adapter = PhotoGridAdapter(photos.ids, loader, context.getColor(R.color.surface))
+    private val adapter = PhotoGridAdapter(photos.ids, loader, context.getColor(R.color.surface)) { shell.openViewer(photos.ids, it) }
     private val lm = object : GridLayoutManager(context, span) {
         // While pinching, lay out two extra rows on each side: gliding tiles come in from there.
         override fun calculateExtraLayoutSpace(state: RecyclerView.State, extra: IntArray) {
@@ -82,7 +81,7 @@ class GalleryView(
             return more
         }
     }
-    private val header = HeaderOverlay(context)
+    private val header = HeaderOverlay(context, context.getString(R.string.heading_library), onPhotos = true)
     private val fast = FastScroller(context)
 
     private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
@@ -142,7 +141,11 @@ class GalleryView(
     }
 
     init {
+        loader.sizePx = tilePx()
         setBackgroundColor(context.getColor(R.color.background))
+        header.setSubtitle(" ") // keeps its line from the start: the month arrives during a layout pass
+        header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
+        adapter.describe = { "Photo, ${monthLabel(it)}" }
         adapter.tileHeight = (resources.displayMetrics.widthPixels - (span - 1) * gap) / span
         adapter.setSpan(span)
         rv.apply {
@@ -171,19 +174,22 @@ class GalleryView(
         fast.labelForFraction = { f -> monthLabel(((f * (adapter.itemCount - 1)).roundToInt() - adapter.pad)) }
         addView(fast, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            header.setTopInset(bars.top)
-            rv.setPadding(0, 0, 0, bars.bottom)
-            fast.trackTop = bars.top + (64 * d).toInt()
-            fast.trackBottomInset = bars.bottom + (16 * d).toInt()
-            insets
-        }
         rv.post {
             rv.scrollToPosition(adapter.itemCount - 1)
             updateMonth()
             if (pinchDemo) postDelayed({ playPinchDemo() }, 1500)
         }
+    }
+
+    override fun onInsets(top: Int, bottom: Int) {
+        header.setTopInset(top)
+        val atEnd = !rv.canScrollVertically(1)
+        if (rv.paddingBottom != bottom) {
+            rv.setPadding(0, 0, 0, bottom)
+            if (atEnd) rv.post { rv.scrollToPosition(adapter.itemCount - 1) }
+        }
+        fast.trackTop = top + (64 * d).toInt()
+        fast.trackBottomInset = bottom + (8 * d).toInt()
     }
 
     // ---------------------------------------------------------------- touch: the detector watches the
@@ -361,10 +367,8 @@ class GalleryView(
 
     private fun updateMonth() {
         val first = lm.findFirstVisibleItemPosition()
-        if (first >= 0) header.setMonth(monthLabel(first - adapter.pad))
+        if (first >= 0) header.setSubtitle(monthLabel(first - adapter.pad))
     }
-
-    fun onStop() = loader.saveColors()
 
     // ---------------------------------------------------------------- test: scripted pinch (adb ... --ez pinchdemo true)
 

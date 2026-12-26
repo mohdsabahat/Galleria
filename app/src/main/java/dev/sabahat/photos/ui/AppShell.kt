@@ -1,0 +1,257 @@
+package dev.sabahat.photos.ui
+
+import android.app.Activity
+import android.content.Context
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.dynamicanimation.animation.FloatValueHolder
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
+import dev.sabahat.photos.data.Photos
+import dev.sabahat.photos.data.Samples
+import dev.sabahat.photos.data.ThumbnailLoader
+import dev.sabahat.photos.ui.dock.DockView
+import dev.sabahat.photos.ui.people.PeopleScreen
+import dev.sabahat.photos.ui.places.PlacesScreen
+import dev.sabahat.photos.ui.search.SearchScreen
+import dev.sabahat.photos.ui.viewer.ViewerScreen
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Holds the four tabs side by side (Library, People, Places, Search), the floating dock above them, and a stack
+ * of pushed screens above both. Tabs change by tapping the dock or swiping sideways; both drive the same
+ * [position], which the dock follows.
+ */
+class AppShell(
+    private val activity: Activity,
+    val photos: Photos,
+    val loader: ThumbnailLoader,
+    private val library: (AppShell) -> Screen,
+) : FrameLayout(activity) {
+    val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
+    val samples by lazy { Samples(photos) }
+
+    private val pages = arrayOfNulls<Screen>(TABS)      // built when first shown, to keep launch fast
+    private val pageHost = FrameLayout(context)
+    private val dock = DockView(context) { goTo(it) }
+    private val stack = ArrayList<Screen>()
+    private var insetTop = 0
+    private var insetBottom = 0
+    private var insetIme = 0
+
+    private var position = 0f
+    private var settle: SpringAnimation? = null
+    private var tab = 0
+
+    private val slop = ViewConfiguration.get(context).scaledPagingTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var startPosition = 0f
+    private var mayDrag = false
+    private var dragging = false
+    private var tracker: VelocityTracker? = null
+
+    init {
+        addView(pageHost, LayoutParams(MATCH, MATCH))
+        addView(dock, LayoutParams(minOf(resources.displayMetrics.widthPixels - dp(32), dp(360)), dp(DockView.HEIGHT_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        dock.styleA = prefs.getBoolean(PREF_DOCK_A, true)
+        page(0)
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            insetTop = bars.top
+            insetBottom = bars.bottom
+            insetIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            (dock.layoutParams as LayoutParams).bottomMargin = maxOf(bars.bottom, dp(8)) + dp(8)
+            dock.requestLayout()
+            pages.forEach { it?.let(::applyInsets) }
+            stack.forEach(::applyInsets)
+            insets
+        }
+        updateStatusBar()
+    }
+
+    // ---------------------------------------------------------------- tabs
+
+    private fun page(i: Int): Screen = pages[i] ?: when (i) {
+        0 -> library(this)
+        1 -> PeopleScreen(this)
+        2 -> PlacesScreen(this)
+        else -> SearchScreen(this)
+    }.also {
+        pages[i] = it
+        pageHost.addView(it, LayoutParams(MATCH, MATCH))
+        applyInsets(it)
+        it.translationX = (i - position) * width
+    }
+
+    fun goTo(i: Int) = settleTo(i, 0f)
+
+    private fun settleTo(target: Int, velocity: Float) {
+        settle?.cancel()
+        page(target)
+        tab = target
+        hideKeyboard()
+        updateStatusBar()
+        settle = SpringAnimation(FloatValueHolder(position)).apply {
+            spring = SpringForce(target.toFloat()).setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY).setStiffness(320f)
+            setStartVelocity(velocity)
+            setMinimumVisibleChange(0.001f)
+            addUpdateListener { _, v, _ -> show(v) }
+            start()
+        }
+    }
+
+    private fun show(p: Float) {
+        position = p
+        dock.setPosition(p)
+        for (i in 0 until TABS) {
+            val near = abs(i - p) < 0.999f
+            val v = (if (near) page(i) else pages[i]) ?: continue
+            v.visibility = if (near) View.VISIBLE else View.INVISIBLE
+            v.translationX = ((i - p) * width).roundToInt().toFloat()
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        show(position)
+    }
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        if (stack.isNotEmpty()) return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = e.x; downY = e.y
+                dragging = false
+                mayDrag = e.y < dock.top
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> mayDrag = false // a pinch
+            MotionEvent.ACTION_MOVE -> {
+                val dx = abs(e.x - downX)
+                if (mayDrag && dx > slop && dx > 2 * abs(e.y - downY)) {
+                    dragging = true
+                    settle?.cancel()
+                    downX = e.x
+                    startPosition = position
+                    tracker = VelocityTracker.obtain()
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!dragging) return false
+        tracker?.addMovement(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                val raw = startPosition - (e.x - downX) / width
+                val last = TABS - 1f
+                show(if (raw < 0f) raw / 4 else if (raw > last) last + (raw - last) / 4 else raw)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                dragging = false
+                tracker?.computeCurrentVelocity(1000)
+                val v = -(tracker?.xVelocity ?: 0f) / width
+                tracker?.recycle(); tracker = null
+                val from = startPosition.roundToInt()
+                settleTo((position + v * 0.15f).roundToInt().coerceIn(from - 1, from + 1).coerceIn(0, TABS - 1), v)
+            }
+        }
+        return true
+    }
+
+    // ---------------------------------------------------------------- pushed screens
+
+    fun push(s: Screen) {
+        hideKeyboard()
+        stack += s
+        addView(s, LayoutParams(MATCH, MATCH))
+        applyInsets(s)
+        if (s !is Sheet) {
+            s.alpha = 0f
+            if (s !is ViewerScreen) s.translationX = width / 6f
+            s.animate().alpha(1f).translationX(0f).setDuration(200).start()
+        }
+        updateBelow()
+    }
+
+    fun pop() {
+        val s = stack.removeLastOrNull() ?: return
+        hideKeyboard()
+        s.onRemoved()
+        updateBelow()
+        when (s) {
+            is Sheet -> s.animateOut { removeView(s) }
+            else -> s.animate().alpha(0f).translationX(if (s is ViewerScreen) 0f else width / 6f).setDuration(160).withEndAction { removeView(s) }.start()
+        }
+    }
+
+    /** True when there was something to go back from. */
+    fun back(): Boolean {
+        val top = stack.lastOrNull()
+        when {
+            top != null -> if (!top.onBack()) pop()
+            pages[tab]?.onBack() == true -> {}
+            tab != 0 -> goTo(0)
+            else -> return false
+        }
+        return true
+    }
+
+    fun openViewer(ids: LongArray, index: Int) = push(ViewerScreen(this, ids, index))
+
+    /** Everything that is only a design so far ends here. */
+    fun notBuilt() = Toast.makeText(context, "Design only, not built yet", Toast.LENGTH_SHORT).show()
+
+    fun setDockStyleA(a: Boolean) {
+        prefs.edit().putBoolean(PREF_DOCK_A, a).apply()
+        dock.styleA = a
+    }
+
+    fun refreshPeople() { (pages[1] as? PeopleScreen)?.fill() }
+
+    fun restart() = activity.recreate()
+
+    /** Only the top screen can be reached by a screen reader. */
+    private fun updateBelow() {
+        val hide = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        val auto = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        pageHost.importantForAccessibility = if (stack.isEmpty()) auto else hide
+        dock.importantForAccessibility = pageHost.importantForAccessibility
+        stack.forEachIndexed { i, s -> s.importantForAccessibility = if (i == stack.size - 1) auto else hide }
+        updateStatusBar()
+    }
+
+    private fun applyInsets(s: Screen) {
+        val isTab = pages.any { it === s }
+        val bottom = if (isTab) maxOf(insetBottom, dp(8)) + dp(DockView.HEIGHT_DP + 16) else insetBottom
+        s.onInsets(insetTop, maxOf(bottom, insetIme))
+    }
+
+    private fun updateStatusBar() {
+        val dark = (stack.lastOrNull() ?: pages[tab])?.darkTop == true
+        WindowInsetsControllerCompat(activity.window, this).isAppearanceLightStatusBars = !dark && !context.isNight
+    }
+
+    private fun hideKeyboard() {
+        context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+    }
+
+    companion object {
+        const val TABS = 4
+        const val PREF_DOCK_A = "dock_a"
+        const val PREF_THEME = "theme" // 0 system, 1 light, 2 dark
+    }
+}

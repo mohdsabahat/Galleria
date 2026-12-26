@@ -7,6 +7,9 @@ Single Gradle module `app` to start; split only when it hurts.
 - **data/** MediaStore reader, Room DB (index: avg colour, hash, faces, places, text, labels, people+relations), thumbnail cache, backup file, model downloader.
 - **ml/** LiteRT runners behind interfaces (`FaceDetector`, `FaceEmbedder`, `TextReader`, `Labeler`) so models are swappable.
 
+## Screens
+`AppShell` holds four tabs side by side (Library, People, Places, Search), the dock, and a stack of pushed `Screen`s. `PageScreen` = scrolling settings-style page, `PhotoListScreen` = grid of some photos, `Sheet` = bottom sheet, `Kit.kt` = shared pieces. Insets come through `Screen.onInsets`.
+
 ## Rules
 - Photos identified by MediaStore ID in-app, by content fingerprint in backups.
 - Thumbnails: `loadThumbnail` once, disk cache, decode off main thread, cancel off-screen.

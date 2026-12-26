@@ -1,0 +1,62 @@
+package dev.sabahat.photos.ui
+
+import android.graphics.Rect
+import android.view.View
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import dev.sabahat.photos.R
+import dev.sabahat.photos.ui.grid.HeaderOverlay
+import dev.sabahat.photos.ui.grid.PhotoGridAdapter
+
+/** Pushed grid of some photos: a person, a place. [chips] is an optional row under the header. */
+open class PhotoListScreen(protected val shell: AppShell, title: String, subtitle: String, ids: LongArray) : Screen(shell.context) {
+    protected val header = HeaderOverlay(context, title, onPhotos = false, onBack = { shell.pop() }).apply { setSubtitle(subtitle) }
+    private val rv = photoGrid(shell)
+    protected var chips: View? = null
+        set(value) { field = value; value?.let { addView(it, LayoutParams(MATCH, WRAP)) } }
+
+    init {
+        setBackgroundColor(context.getColor(R.color.background))
+        isClickable = true
+        addView(rv, LayoutParams(MATCH, MATCH))
+        addView(header, LayoutParams(MATCH, WRAP))
+        show(ids)
+    }
+
+    protected fun show(ids: LongArray) = rv.showPhotos(shell, ids)
+
+    override fun onInsets(top: Int, bottom: Int) {
+        header.setTopInset(top)
+        val headerBottom = top + dp(HeaderOverlay.CONTENT_DP)
+        chips?.let {
+            (it.layoutParams as LayoutParams).topMargin = headerBottom
+            it.setBackgroundColor(context.getColor(R.color.background))
+            it.requestLayout()
+        }
+        rv.setPadding(0, headerBottom + if (chips != null) dp(52) else 0, 0, bottom)
+        rv.scrollToPosition(0)
+    }
+}
+
+/** The plain 3-column (more on wide screens) photo grid used outside the library. */
+fun photoGrid(shell: AppShell): RecyclerView {
+    val c = shell.context
+    val span = (c.resources.configuration.screenWidthDp / 140).coerceIn(3, 8)
+    val gap = c.dp(1.5)
+    return RecyclerView(c).apply {
+        layoutManager = GridLayoutManager(c, span)
+        clipToPadding = false
+        itemAnimator = null
+        setHasFixedSize(true)
+        addItemDecoration(object : RecyclerView.ItemDecoration() {
+            override fun getItemOffsets(out: Rect, v: View, p: RecyclerView, s: RecyclerView.State) {
+                val col = p.getChildAdapterPosition(v) % span
+                out.set(col * gap / span, 0, gap - (col + 1) * gap / span, gap)
+            }
+        })
+    }
+}
+
+fun RecyclerView.showPhotos(shell: AppShell, ids: LongArray) {
+    adapter = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { shell.openViewer(ids, it) }
+}
