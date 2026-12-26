@@ -12,10 +12,23 @@ android {
         applicationId = "dev.sabahat.photos"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
+        versionCode = (findProperty("versionCodeOverride") as String?)?.toInt() ?: 1
         versionName = "0.1.0"
         // Sideloaded to a Redmi Note 13 Pro (arm64) only: keeps native libs small.
         ndk { abiFilters += "arm64-v8a" }
+    }
+
+    // Release signing comes from env vars (set by CI). Without them, fall back to the debug key.
+    val keystorePath = System.getenv("KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -23,8 +36,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Personal sideload build: sign with the debug key for now.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

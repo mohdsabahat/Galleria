@@ -12,3 +12,6 @@ Format: ID · decision · why. Append new ones; mark old ones *superseded*.
 - **D-09** Logo/icon: simple adaptive icon, **no splash screen** beyond the system one · avoids a slow-feeling launch.
 - **D-10** Test device is Redmi Note 13 Pro only (arm64) · release build ships arm64-v8a only to keep native libs small.
 - **D-11** Package `dev.sabahat.photos`, single module `app`, plain `Activity` + framework Material theme for now · no AppCompat/Material libs until needed.
+- **D-12** One arm64-v8a APK only, no per-ABI split APKs · the only target is a Redmi Note 13 Pro; splits add CI/release complexity for no gain. Revisit via `splits.abi` if another device is ever needed.
+- **D-13** ML Kit's own models can't be downloaded from GitHub (its downloads go through Play services). Instead download **open-source equivalents** as data files: GitHub Release primary, VPS mirror as fallback, both SHA-256 pinned in the app · no Play services, small APK.
+- **D-14** CI (`.github/workflows/build.yml`): builds every push/PR; publishes a GitHub Release **only on push to main** and only if secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` exist. A stable release key is required so updates install over older versions.
