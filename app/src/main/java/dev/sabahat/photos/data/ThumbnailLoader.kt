@@ -1,0 +1,134 @@
+package dev.sabahat.photos.data
+
+import android.content.ContentUris
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.util.LruCache
+import android.util.Size
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.PriorityBlockingQueue
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Loads thumbnails off the main thread with a newest-request-first queue.
+ * Priority 0 = visible tile, 1 = preload. Android's MediaProvider keeps the on-disk thumbnail cache.
+ */
+class ThumbnailLoader(context: Context, private val sizePx: Int) {
+    private val cr = context.applicationContext.contentResolver
+    private val memory = object : LruCache<Long, Bitmap>(MEMORY_BYTES) {
+        override fun sizeOf(key: Long, value: Bitmap) = value.byteCount
+    }
+    private val colors = ConcurrentHashMap<Long, Int>()
+    private val colorFile = File(context.filesDir, "avg_colors.bin")
+    private val queue = PriorityBlockingQueue<Task>()
+    private val inFlightPreloads = ConcurrentHashMap.newKeySet<Long>()
+    private val seq = AtomicLong()
+    private val main = Handler(Looper.getMainLooper())
+
+    // spike metrics
+    val binds = AtomicInteger()
+    val memoryHits = AtomicInteger()
+    private val latencies = ArrayList<Long>()
+
+    class Task(
+        val id: Long,
+        val priority: Int,
+        val seq: Long,
+        val onDone: ((Bitmap) -> Unit)?,
+    ) : Comparable<Task> {
+        @Volatile var cancelled = false
+        val signal = CancellationSignal()
+        val queuedAt = SystemClock.uptimeMillis()
+        fun cancel() { cancelled = true; signal.cancel() }
+        override fun compareTo(other: Task): Int =
+            if (priority != other.priority) priority.compareTo(other.priority) else other.seq.compareTo(seq)
+    }
+
+    init {
+        loadColors()
+        repeat(WORKERS) {
+            Thread {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                while (true) run(queue.take())
+            }.apply { isDaemon = true; name = "thumb-$it" }.start()
+        }
+    }
+
+    fun cached(id: Long): Bitmap? = memory.get(id)
+    fun averageColor(id: Long): Int? = colors[id]
+
+    fun load(id: Long, onDone: (Bitmap) -> Unit): Task =
+        Task(id, 0, seq.incrementAndGet(), onDone).also { queue.add(it) }
+
+    /** Replace the current preload window. Stale preloads are dropped. */
+    fun setPreload(ids: List<Long>) {
+        queue.removeIf { if (it.priority == 1) { inFlightPreloads.remove(it.id); true } else false }
+        for (id in ids) {
+            if (memory.get(id) == null && inFlightPreloads.add(id)) {
+                queue.add(Task(id, 1, seq.incrementAndGet(), null))
+            }
+        }
+    }
+
+    private fun run(task: Task) {
+        if (task.cancelled) { inFlightPreloads.remove(task.id); return }
+        val bmp = try {
+            cr.loadThumbnail(
+                ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, task.id),
+                Size(sizePx, sizePx),
+                task.signal,
+            )
+        } catch (e: Exception) {
+            null
+        }
+        inFlightPreloads.remove(task.id)
+        if (bmp == null) return
+        memory.put(task.id, bmp)
+        colors.putIfAbsent(task.id, Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0))
+        synchronized(latencies) { latencies.add(SystemClock.uptimeMillis() - task.queuedAt) }
+        val done = task.onDone ?: return
+        main.post { if (!task.cancelled) done(bmp) }
+    }
+
+    /** One-line summary of load latency (queue to ready) since the last call, then reset. */
+    fun summary(): String {
+        val l = synchronized(latencies) { latencies.sorted().also { latencies.clear() } }
+        val b = binds.getAndSet(0)
+        val h = memoryHits.getAndSet(0)
+        if (l.isEmpty()) return "binds=$b memHits=$h loads=0"
+        return "binds=$b memHits=$h loads=${l.size} p50=${l[l.size / 2]}ms p95=${l[(l.size * 95) / 100]}ms max=${l.last()}ms"
+    }
+
+    fun saveColors() {
+        try {
+            DataOutputStream(colorFile.outputStream().buffered()).use { out ->
+                out.writeInt(colors.size)
+                for ((k, v) in colors) { out.writeLong(k); out.writeInt(v) }
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun loadColors() {
+        if (!colorFile.exists()) return
+        try {
+            DataInputStream(colorFile.inputStream().buffered()).use { inp ->
+                repeat(inp.readInt()) { colors[inp.readLong()] = inp.readInt() }
+            }
+        } catch (_: Exception) {}
+    }
+
+    private companion object {
+        const val WORKERS = 3
+        const val MEMORY_BYTES = 48 * 1024 * 1024
+    }
+}

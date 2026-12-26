@@ -3,13 +3,13 @@ Status: ☐ todo · ◐ doing · ☑ done · ⏸ blocked/later. Update status in
 Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), light/dark, small phone + tablet, works offline.
 
 ## M0 Spikes (can change the plan)
-- ☐ M0.1 Grid speed: 10k photos, no dropped frames or empty tiles
+- ☑ M0.1 Grid speed: 10k photos, no dropped frames or empty tiles — PASS on Redmi Note 13 Pro (see DECISIONS D-15)
 - ☐ M0.2 Face stack without Play services: detector + EdgeFace-XS int8 on LiteRT, 500 real photos; measure APK size
 - ☐ M0.3 Text/label models without Play services: size and quality check
 
 ## M1 Foundation
 - ☑ M1.1 Project scaffold, themes (light/dark), string for name (builds; release APK 88 KB)
-- ☐ M1.2 Grid: continuous, bottom-anchored, pinch 2–6, header overlay
+- ☐ M1.2 Grid: continuous, bottom-anchored, pinch 2–6, header overlay. Start from the M0.1 spike code; add own small-thumbnail disk cache to cut blank tiles at 5–6 columns
 - ☐ M1.3 Floating dock (360 dp max); build tab style A and B, owner picks
 - ☐ **Design approval gate**
 

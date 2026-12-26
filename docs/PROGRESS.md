@@ -3,12 +3,13 @@
 **Updated:** 2026-12-26
 
 ## Current state
-Repo, docs and Android scaffold done (M1.1). `./gradlew assembleDebug` and `assembleRelease` both build. App shows a placeholder screen only.
+- Repo, docs, Android scaffold, CI workflow committed on `main` (no GitHub remote yet).
+- M0.1 grid speed spike done and passing (D-15). The app currently *is* the spike: a 10k-photo grid.
 
 ## Next step
-Ask Claude Code: "Do task M0.1 in docs/ROADMAP.md" (grid speed spike on the Redmi Note 13 Pro, with 10k photos).
-Then M0.2 (face stack size/quality, no Play services).
+Ask Claude Code: "Do task M0.2 in docs/ROADMAP.md" (face stack without Play services: detector + EdgeFace on LiteRT, size and quality). Needs ~500 photos with faces on the phone.
 
-## Blockers / need from you
-- Phone: enable USB debugging so `adb` can install builds.
-- Need ~10k test photos on the phone (copy a folder several times if you have fewer).
+## To do on your side
+- Create a GitHub repo, `git remote add origin ...`, push `main`.
+- For releases, add repo secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (see D-14). Without them CI still builds but skips the release.
+- Keep a backup of the keystore: losing it means uninstalling the app to update.
