@@ -20,13 +20,13 @@
 Themed icon, copies of a video, the look of the copies list in the light theme, Developer mode > Load file.
 
 ## Next step
-**0.6.0 is approved and on the phone, not merged to main yet** (owner's wish): branch `feature/select-and-on-this-day` (D-75 to D-78, changelog D-83). The next work starts from it on `feature/0.7.0`.
+**0.6.0 and 0.7.0 are approved and merged to main** (2026-12-28).
 Not checked: deleting and favouriting several, a pinch while choosing, the content of several clean copies, screen reader, large text, a day with only "This week in".
 **0.7.0** on `feature/0.7.0`: Clean up section with Large videos (D-85) is approved and committed. **Backup and restore (M6.1, D-86) is approved** and committed.
 Checked on the phone with a second copy of the app (`-PtestCopy`, D-87; removed again): 27 named people, 7,598 photos and 8,014 faces came back the same, in debug and release builds; the file (7.9 MB) also opened with an independent Python reader; 500 photos missing; favourites; wrong password, cut, newer and foreign files are refused. Saving and restoring take about 30 s each at most.
 Not checked: a real second phone, saving to Drive, a restore while photos are being indexed, a favourite video, the look of the pages (no screenshots), light theme, large text.
-Open questions: albums leave out videos (folders with only videos are missing), memories are camera photos only by design (D-42).
-After that: the YuNet face finder (D-79; decide what happens to old backups), place names (D-80).
+Videos in albums and memories (D-88) are in it. Album and month counts match a separate count from MediaStore.
+**Now: YuNet face finder (M4.4, D-79)** on `feature/0.8.0`; the order after that is in ROADMAP, "Next".
 If a release build fails on a locked `classes.dex`, the Gradle process holds it: build again later, or into another folder.
 Not checked: tapping a face in photo details, the search filter sheets, recent-search removal, light theme, large text.
 Phone data backed up 2026-12-27 to `%USERPROFILE%\Galleria-backups\` (outside the repo; take `index.db` with its `-wal`, D-69).

@@ -1,7 +1,9 @@
 package dev.sabahat.photos.data
 
 import android.content.ContentResolver
+import android.net.Uri
 import android.provider.MediaStore.Images
+import android.provider.MediaStore.MediaColumns
 import android.provider.MediaStore.Video
 import java.time.Instant
 import java.time.LocalDate
@@ -9,34 +11,43 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
-/** What the Collections tab shows. Everything comes from MediaStore; lists are newest first, memories oldest first. */
+/** What the Collections tab shows. Everything comes from MediaStore; lists are newest first, memories oldest first. Albums and memories hold photos and videos. */
 class Collections(val today: List<Memory>, val memories: List<Memory>, val photos: LongArray, val screenshots: LongArray, val videos: LongArray, val videoBytes: LongArray, val albums: List<Album>, val all: Set<Long>) {
     class Album(val name: String, val ids: LongArray)
 
     /** [yearsAgo] 0: a whole month, [day] is its first day. [exact]: from that very day, not the days around it. */
-    class Memory(val yearsAgo: Int, val day: LocalDate, val ids: LongArray, val exact: Boolean = false) { val cover get() = ids[ids.size / 2] }
+    class Memory(val yearsAgo: Int, val day: LocalDate, val ids: LongArray, val exact: Boolean = false) {
+        /** From the middle; a photo if there is one, as a frame of a video is often blurred. */
+        val cover = ids.filterNot { it in Videos }.ifEmpty { ids.asList() }.let { it[it.size / 2] }
+    }
 
-    private class Row(val id: Long, val day: LocalDate, val time: Long, val bucket: Long, val name: String, val path: String)
+    private class Row(val id: Long, val day: LocalDate, val time: Long, val added: Long, val bytes: Long, val bucket: Long, val name: String, val path: String) {
+        /** Taken with the camera: some phones keep screenshots and screen recordings in DCIM too. */
+        val camera get() = path.startsWith("DCIM/", ignoreCase = true) && SCREEN.none { path.contains(it, ignoreCase = true) }
+    }
 
     companion object {
         private const val NEAR_DAYS = 3L
         private const val ENOUGH = 4
+        private val SCREEN = listOf("Screenshots/", "ScreenRecorder/", "Screen recordings/")
 
         /** Blocking. Null when MediaStore could not be read. */
         fun load(cr: ContentResolver, today: LocalDate = LocalDate.now()): Collections? = try {
-            val rows = images(cr)
-            val (clips, clipBytes) = videos(cr)
-            val shots = rows.filter { it.path.contains("Screenshots/", ignoreCase = true) }
-            val camera = rows.filter { it.path.startsWith("DCIM/", ignoreCase = true) && !it.path.contains("Screenshots/", ignoreCase = true) }
+            val photos = rows(cr, Images.Media.EXTERNAL_CONTENT_URI)
+            val videos = rows(cr, Video.Media.EXTERNAL_CONTENT_URI).sortedByDescending { it.added }
+            Videos.add(videos.map { it.id })
+            val all = (photos + videos).sortedByDescending { it.time }
+            val shots = photos.filter { it.path.contains("Screenshots/", ignoreCase = true) }
+            val camera = all.filter { it.camera }
             Collections(
                 onThisDay(camera, today),
                 months(camera, today),
-                rows.map { it.id }.toLongArray(),
+                photos.map { it.id }.toLongArray(),
                 shots.map { it.id }.toLongArray(),
-                clips,
-                clipBytes,
-                albums(rows),
-                rows.mapTo(HashSet(rows.size * 2)) { it.id }.apply { addAll(clips.asList()) },
+                videos.map { it.id }.toLongArray(),
+                videos.map { it.bytes }.toLongArray(),
+                albums(all),
+                all.mapTo(HashSet(all.size * 2)) { it.id },
             )
         } catch (_: Exception) { null }
 
@@ -50,27 +61,17 @@ class Collections(val today: List<Memory>, val memories: List<Memory>, val photo
             }
         }
 
-        private fun images(cr: ContentResolver): List<Row> {
-            val m = Images.Media.EXTERNAL_CONTENT_URI
-            val columns = arrayOf(Images.Media._ID, Images.Media.DATE_TAKEN, Images.Media.DATE_ADDED, Images.Media.BUCKET_ID, Images.Media.BUCKET_DISPLAY_NAME, Images.Media.RELATIVE_PATH)
+        private fun rows(cr: ContentResolver, from: Uri): List<Row> {
+            val columns = arrayOf(MediaColumns._ID, MediaColumns.DATE_TAKEN, MediaColumns.DATE_ADDED, MediaColumns.BUCKET_ID, MediaColumns.BUCKET_DISPLAY_NAME, MediaColumns.RELATIVE_PATH, MediaColumns.SIZE)
             val rows = ArrayList<Row>(8192)
             val zone = ZoneId.systemDefault()
-            cr.query(m, columns, null, null, null)!!.use { c ->
+            cr.query(from, columns, null, null, null)!!.use { c ->
                 while (c.moveToNext()) {
                     val time = c.getLong(1).takeIf { it > 0 } ?: (c.getLong(2) * 1000)
-                    rows += Row(c.getLong(0), Instant.ofEpochMilli(time).atZone(zone).toLocalDate(), time, c.getLong(3), c.getString(4) ?: "", c.getString(5) ?: "")
+                    rows += Row(c.getLong(0), Instant.ofEpochMilli(time).atZone(zone).toLocalDate(), time, c.getLong(2), c.getLong(6), c.getLong(3), c.getString(4) ?: "", c.getString(5) ?: "")
                 }
             }
             return rows.sortedByDescending { it.time }
-        }
-
-        /** Ids, newest first, and the size of each. */
-        private fun videos(cr: ContentResolver): Pair<LongArray, LongArray> {
-            val found = ArrayList<Long>()
-            val bytes = ArrayList<Long>()
-            cr.query(Video.Media.EXTERNAL_CONTENT_URI, arrayOf(Video.Media._ID, Video.Media.SIZE), null, null, "${Video.Media.DATE_ADDED} DESC")?.use { while (it.moveToNext()) { found += it.getLong(0); bytes += it.getLong(1) } }
-            Videos.add(found)
-            return found.toLongArray() to bytes.toLongArray()
         }
 
         private fun memory(years: Int, day: LocalDate, rows: List<Row>, exact: Boolean = false) = Memory(years, day, rows.reversed().map { it.id }.toLongArray(), exact)

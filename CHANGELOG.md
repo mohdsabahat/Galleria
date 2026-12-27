@@ -5,6 +5,7 @@ One section per version, newest first, written for the people who use the app. T
 ## 0.7.0 (2026-12-28)
 - Back up people, names, corrections, favourites and settings to one file, locked with a password you choose
 - Restore that file here or on a new phone: your photos are recognised by their content. Photos themselves are not in the backup
+- Albums and memories now include your videos, and folders with only videos appear as albums
 - New "Clean up" section in Collections: large videos, exact copies and trash in one place
 - Large videos lists the biggest first with their sizes, so you see at once what takes the most space
 

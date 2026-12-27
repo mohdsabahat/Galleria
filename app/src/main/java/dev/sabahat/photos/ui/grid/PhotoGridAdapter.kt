@@ -126,7 +126,7 @@ class PhotoGridAdapter(
         v.visibility = View.VISIBLE
         v.video = id in Videos
         v.note = note?.invoke(id)
-        v.contentDescription = describe?.invoke(position - pad) ?: v.context.getString(R.string.photo_number, position - pad + 1)
+        v.contentDescription = describe?.invoke(position - pad) ?: v.context.getString(if (v.video) R.string.video_number else R.string.photo_number, position - pad + 1)
         holder.id = id
         show(holder)
         face?.invoke(id)?.let {

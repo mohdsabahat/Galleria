@@ -1,5 +1,6 @@
 package dev.sabahat.photos.ui.collections
 
+import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.text.format.Formatter
@@ -11,6 +12,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.data.Collections
 import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.ui.*
@@ -69,7 +71,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
             val some = if (ids.size <= each) ids else List(each) { ids[it * ids.size / each] }
             val ago = resources.getQuantityString(R.plurals.years_ago, m.yearsAgo, m.yearsAgo)
             val over = if (m.exact) context.getString(R.string.on_this_day) else context.getString(R.string.this_week_in, m.day.year)
-            val sub = (if (m.exact) m.day.format(DateTimeFormatter.ofPattern("d MMMM yyyy")) + " · " else "") + count(ids.size)
+            val sub = (if (m.exact) m.day.format(DateTimeFormatter.ofPattern("d MMMM yyyy")) + " · " else "") + context.countOf(ids)
             some.map { OnThisDay.Slide(it, i, over, ago, sub) }
         }.take(SLIDES)
     }
@@ -140,7 +142,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     }, body.lp(MATCH, WRAP, start = 16, end = 4, top = 12))
 
     private fun kind(icon: Int, name: Int, ids: LongArray) {
-        if (ids.isNotEmpty()) row(icon, context.getString(name), "%,d".format(ids.size)) { shell.push(PhotoListScreen(shell, context.getString(name), count(ids.size).takeIf { name != R.string.videos } ?: resources.getQuantityString(R.plurals.video_count, ids.size, ids.size), ids)) }
+        if (ids.isNotEmpty()) row(icon, context.getString(name), "%,d".format(ids.size)) { shell.push(PhotoListScreen(shell, context.getString(name), context.countOf(ids.asList()), ids)) }
     }
 
     private fun row(icon: Int, name: String, value: String?, onClick: () -> Unit) = body.addView(context.row {
@@ -158,7 +160,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
 
     private fun memoryCard(m: Collections.Memory): View {
         val title = m.day.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-        val sub = count(m.ids.size)
+        val sub = context.countOf(m.ids.asList())
         return tile(title, sub, m.cover, 200, 260, large = true) { shell.push(PhotoListScreen(shell, title, sub, m.ids)) }
     }
 
@@ -206,6 +208,17 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     }
 }
 
+/** "12 photos · 3 videos", without the kind that is not there. */
+private fun Context.countOf(ids: List<Long>): String {
+    val videos = ids.count { it in Videos }
+    fun some(name: Int, n: Int) = resources.getQuantityString(name, n, n)
+    return when (videos) {
+        0 -> some(R.plurals.photo_count, ids.size)
+        ids.size -> some(R.plurals.video_count, videos)
+        else -> some(R.plurals.photo_count, ids.size - videos) + " · " + some(R.plurals.video_count, videos)
+    }
+}
+
 /** Every album, largest first. */
 class AlbumsScreen(shell: AppShell, albums: List<Collections.Album>) : PageScreen(shell, shell.context.getString(R.string.albums)) {
     init { body.addView(albumRows(shell, albums)) }
@@ -215,12 +228,12 @@ private fun albumRows(shell: AppShell, albums: List<Collections.Album>): View {
     val c = shell.context
     val perRow = (c.resources.configuration.screenWidthDp / 140).coerceIn(3, 8)
     val side = (c.resources.displayMetrics.widthPixels - c.dp(24)) / perRow - c.dp(8)
-    fun count(n: Int) = c.resources.getQuantityString(R.plurals.photo_count, n, n)
     return c.column {
         setPadding(dp(12), 0, dp(12), 0)
         albums.chunked(perRow).forEach { some ->
             addView(LinearLayout(c).apply {
                 some.forEach { a ->
+                    val count = c.countOf(a.ids.asList())
                     addView(c.column {
                         addView(ImageView(c).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -231,9 +244,9 @@ private fun albumRows(shell: AppShell, albums: List<Collections.Album>): View {
                         }, LinearLayout.LayoutParams(MATCH, side))
                         addView(c.label(a.name, 14, bold = true).singleLine(), lp(WRAP, WRAP, top = 6))
                         addView(c.secondary("%,d".format(a.ids.size)))
-                        contentDescription = c.getString(R.string.name_and_count, a.name, count(a.ids.size))
+                        contentDescription = c.getString(R.string.name_and_count, a.name, count)
                         asButton()
-                        setOnClickListener { shell.push(PhotoListScreen(shell, a.name, count(a.ids.size), a.ids)) }
+                        setOnClickListener { shell.push(PhotoListScreen(shell, a.name, count, a.ids)) }
                     }, lp(0, WRAP, 1f, start = 4, end = 4))
                 }
                 repeat(perRow - some.size) { addView(View(c), lp(0, 1, 1f, start = 4, end = 4)) }
