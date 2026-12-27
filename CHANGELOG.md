@@ -2,6 +2,14 @@
 
 One section per version, newest first, written for the people who use the app. The section of a version becomes the text of its GitHub release, so keep the `## x.y.z (date)` headings and plain `-` lists.
 
+## 0.9.0 (2026-12-28)
+- Places are real now: photos that know where they were taken are grouped by town, in Collections and on the Places page
+- Search by place: a town, part of a town, state or country, together with people, dates and types ("Sam in Goa last year", "Delhi not videos")
+- Photo details name the place, down to the part of town
+- The names of 238,000 towns come with one download of 2.3 MB, only when you ask. Your photos and their positions stay on the phone
+- Settings are in clearer groups, and "Clear cache" works
+- About lists everything the app is made with, what it is for and its licence
+
 ## 0.8.0 (2026-12-28)
 - **Things might break in this version**: finding and grouping faces works in a new way. Make a backup first (Settings > Backup)
 - Finds many more faces, above all small, turned and partly covered ones, and mistakes fewer other things for faces

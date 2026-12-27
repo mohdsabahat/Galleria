@@ -13,17 +13,17 @@ import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
-import dev.sabahat.photos.data.Samples.Place
+import dev.sabahat.photos.data.Place
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.collections.MixedListScreen
+import dev.sabahat.photos.ui.collections.countOf
 import dev.sabahat.photos.ui.grid.HeaderOverlay
 import dev.sabahat.photos.ui.settings.SettingsScreen
 import kotlin.math.hypot
 
 /** Places, opened from Collections: map on the top third, a floating card for the selected place, all place groups below. */
-class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
-    private val header = HeaderOverlay(context, context.getString(R.string.places), onPhotos = false, onBack = { shell.pop() }).apply { setSubtitle(context.getString(R.string.sample_data)) }
-    private val places = shell.samples.places
+class PlacesScreen(private val shell: AppShell, private val places: List<Place>) : Screen(shell.context) {
+    private val header = HeaderOverlay(context, context.getString(R.string.places), onPhotos = false, onBack = { shell.pop() }).apply { setSubtitle(resources.getQuantityString(R.plurals.place_count, places.size, places.size)) }
     private val map = MapView(context, places) { select(it) }
     private val cardPhoto = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipRound(10) }
     private val cardName = context.label("", 15, bold = true).singleLine()
@@ -65,11 +65,11 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
         map.selected = p
         shell.loader.into(cardPhoto, p.ids.last(), dp(48))
         cardName.text = p.name
-        cardCount.text = resources.getQuantityString(R.plurals.photo_count, p.count, p.count)
-        card.contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
+        cardCount.text = listOf(p.town.around, context.countOf(p.ids.asList())).filter { it.isNotEmpty() }.joinToString(" · ")
+        card.contentDescription = context.getString(R.string.name_and_count, p.name, context.countOf(p.ids.asList()))
     }
 
-    private fun open(p: Place) = shell.push(MixedListScreen(shell, p.name, context.getString(R.string.sample_data_after, resources.getQuantityString(R.plurals.photo_count, p.count, p.count)), p.ids))
+    private fun open(p: Place) = shell.push(MixedListScreen(shell, p.name, context.countOf(p.ids.asList()), p.ids))
 
     override fun onInsets(top: Int, bottom: Int) {
         header.setTopInset(top)
@@ -117,8 +117,8 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
             val p = places[position - 1]
             shell.loader.into(h.photo!!, p.ids.last(), dp(120))
             h.name!!.text = p.name
-            h.count!!.text = resources.getQuantityString(R.plurals.photo_count, p.count, p.count)
-            h.itemView.contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
+            h.count!!.text = context.countOf(p.ids.asList())
+            h.itemView.contentDescription = context.getString(R.string.name_and_count, p.name, context.countOf(p.ids.asList()))
             h.itemView.setOnClickListener { select(p); open(p) }
         }
     }
@@ -145,9 +145,12 @@ class MapView(context: Context, private val places: List<Place>, private val onP
     }
 
     // Fit all places in the area between header and card, with the same scale both ways.
-    private val midLat = (places.minOf { it.lat } + places.maxOf { it.lat }) / 2
-    private val midLon = (places.minOf { it.lon } + places.maxOf { it.lon }) / 2
-    private fun scale() = (height - topInset - bottomInset - dp(24)) / (places.maxOf { it.lat } - places.minOf { it.lat }).coerceAtLeast(1.0)
+    private val midLat = (places.minOf { it.town.lat } + places.maxOf { it.town.lat }) / 2
+    private val midLon = (places.minOf { it.town.lon } + places.maxOf { it.town.lon }) / 2
+    private fun scale() = minOf(
+        (height - topInset - bottomInset - dp(24)) / (places.maxOf { it.town.lat } - places.minOf { it.town.lat }).coerceAtLeast(1.0),
+        (width - dp(48)) / (places.maxOf { it.town.lon } - places.minOf { it.town.lon }).coerceAtLeast(1.0),
+    )
     private fun x(lon: Double) = (width / 2 + (lon - midLon) * scale()).toFloat()
     private fun y(lat: Double) = (topInset + (height - topInset - bottomInset) / 2 - (lat - midLat) * scale()).toFloat()
 
@@ -160,14 +163,14 @@ class MapView(context: Context, private val places: List<Place>, private val onP
     }
 
     private fun dot(c: Canvas, p: Place, r: Int, paint: Paint) {
-        c.drawCircle(x(p.lon), y(p.lat), dp(r).toFloat(), paint)
-        c.drawCircle(x(p.lon), y(p.lat), dp(r + 1).toFloat(), ring)
+        c.drawCircle(x(p.town.lon), y(p.town.lat), dp(r).toFloat(), paint)
+        c.drawCircle(x(p.town.lon), y(p.town.lat), dp(r + 1).toFloat(), ring)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_UP) {
-            val near = places.minByOrNull { hypot(x(it.lon) - e.x, y(it.lat) - e.y) }
-            if (near != null && hypot(x(near.lon) - e.x, y(near.lat) - e.y) < dp(32)) onPick(near)
+            val near = places.minByOrNull { hypot(x(it.town.lon) - e.x, y(it.town.lat) - e.y) }
+            if (near != null && hypot(x(near.town.lon) - e.x, y(near.town.lat) - e.y) < dp(32)) onPick(near)
         }
         return true
     }

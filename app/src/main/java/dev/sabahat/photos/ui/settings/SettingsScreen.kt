@@ -4,20 +4,25 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.text.format.Formatter
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Switch
 import android.widget.TextView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.Indexer
+import dev.sabahat.photos.data.PlaceNames
 import dev.sabahat.photos.data.UpdateCheck
 import dev.sabahat.photos.ml.FaceModel
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.people.PeopleScreen
+import java.io.File
 
-/** Appearance, backup and the grouping switch work; so do the dock choices in Developer mode. */
+/** Four groups: how it looks, what it recognises, the owner's data, the app itself. */
 class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getString(R.string.settings)) {
     private val backup = settingRow(R.drawable.ic_backup, context.getString(R.string.backup), lastBackup(shell)) { shell.push(BackupPage(shell)) }
+
+    private val places = settingRow(R.drawable.ic_places, context.getString(R.string.place_names), "") { if (!PlaceNames.installed(context)) askForPlaces() }
 
     init {
         add(context.sectionTitle(context.getString(R.string.appearance)), top = 8)
@@ -33,7 +38,9 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
             thumbTintList = android.content.res.ColorStateList.valueOf(tint)
             trackTintList = android.content.res.ColorStateList.valueOf(tint)
         }
-        fun row(v: View, top: Int = 0) = body.addView(v, body.lp(MATCH, WRAP, top = top))
+        fun row(v: View) = body.addView(v, body.lp(MATCH, WRAP))
+        fun group(title: Int) = add(context.sectionTitle(context.getString(title)), top = 20, bottom = 4)
+        group(R.string.people_and_places)
         row(settingRow(R.drawable.ic_people, context.getString(R.string.face_grouping), context.getString(R.string.stays_on_phone), grouping) {
             // Switching on without the models means a download, so that is asked first.
             if (!grouping.isChecked && !FaceModel.ready(context)) askToDownload(grouping) else {
@@ -42,14 +49,39 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
                 Indexer.poke()
                 shell.refreshPeople()
             }
-        }, top = 16)
+        })
+        row(places)
+        group(R.string.your_data)
         row(backup)
         row(settingRow(R.drawable.ic_storage, context.getString(R.string.storage), context.getString(R.string.storage_about)) { shell.push(StoragePage(shell)) })
+        group(R.string.the_app)
         row(settingRow(R.drawable.ic_code, context.getString(R.string.developer_mode), context.getString(R.string.developer_about)) { shell.push(DeveloperPage(shell)) })
         row(settingRow(R.drawable.ic_info, context.getString(R.string.about), context.getString(R.string.about_about)) { shell.push(AboutPage(shell)) })
+        refresh()
     }
 
-    override fun onShown() { ((backup as ViewGroup).getChildAt(1) as ViewGroup).value().text = lastBackup(shell) }
+    override fun onShown() = refresh()
+
+    private fun refresh() {
+        line(backup).text = lastBackup(shell)
+        val there = PlaceNames.installed(context)
+        line(places).setText(if (there) R.string.installed else R.string.not_downloaded)
+        (places as ViewGroup).getChildAt(2).visibility = if (there) View.GONE else View.VISIBLE
+    }
+
+    /** The second line of a row made by [settingRow]. */
+    private fun line(row: View) = ((row as ViewGroup).getChildAt(1) as ViewGroup).value()
+
+    private fun askForPlaces() = shell.push(Sheet(shell, context.getString(R.string.place_names)) { sheet ->
+        addView(context.secondary(context.getString(R.string.place_names_about), 15), lp(MATCH, WRAP, start = 20, end = 20))
+        lateinit var button: TextView
+        button = context.button(context.getString(R.string.download)) {
+            button.isEnabled = false
+            button.setText(R.string.downloading)
+            shell.downloadPlaces { shell.close(sheet); refresh() }
+        }
+        addView(button, lp(MATCH, WRAP, start = 20, end = 20, top = 20))
+    })
 
     private fun askToDownload(grouping: Switch) = shell.push(Sheet(shell, context.getString(R.string.group_by_face)) { sheet ->
         addView(context.secondary(context.getString(R.string.group_by_face_about), 15), lp(MATCH, WRAP, start = 20, end = 20))
@@ -83,16 +115,24 @@ class StoragePage(shell: AppShell) : PageScreen(shell, shell.context.getString(R
     private val pause = context.button(context.getString(R.string.pause_indexing), primary = false) { Indexer.paused = !Indexer.paused }
     private val faces = fact(context.getString(R.string.faces), "–")
     private val model = fact(context.getString(R.string.face_model), "–")
+    private val cache = fact(context.getString(R.string.cache), "–")
     private val tell = { show() }
 
     init {
-        add(index, top = 8)
+        fun group(title: Int, top: Int = 20) = add(context.sectionTitle(context.getString(title)), top = top, bottom = 4)
+        group(R.string.reading_photos, top = 8)
+        add(index)
         add(state)
         add(pause, top = 8, bottom = 8)
         add(faces)
+        group(R.string.downloads)
         add(model)
-        add(fact(context.getString(R.string.thumbnail_cache), "–"))
-        add(context.button(context.getString(R.string.clear_cache), primary = false) { shell.notBuilt() }, top = 12)
+        add(fact(context.getString(R.string.place_names), context.getString(if (PlaceNames.installed(context)) R.string.installed else R.string.not_downloaded)))
+        group(R.string.temporary_files)
+        add(cache)
+        add(context.secondary(context.getString(R.string.cache_about)))
+        add(context.button(context.getString(R.string.clear_cache), primary = false) { measure(clear = true) }, top = 12)
+        measure()
         Indexer.listener = tell
         show()
     }
@@ -115,6 +155,16 @@ class StoragePage(shell: AppShell) : PageScreen(shell, shell.context.getString(R
         pause.visibility = if (finished && !s.paused) View.GONE else View.VISIBLE
         faces.value().text = if (!s.facesWanted) context.getString(R.string.off) else context.getString(R.string.faces_in, c.faces, c.withFaces)
         model.value().setText(if (ready) R.string.installed else R.string.not_installed)
+    }
+
+    /** Only the app's own cache folder; everything in it can be made again. */
+    private fun measure(clear: Boolean = false) {
+        val app = context.applicationContext
+        Thread {
+            if (clear) app.cacheDir.listFiles()?.forEach(File::deleteRecursively)
+            val bytes = app.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+            post { cache.value().text = Formatter.formatShortFileSize(context, bytes) }
+        }.start()
     }
 
     override fun onRemoved() {
@@ -231,7 +281,11 @@ class AboutPage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.s
             browse("https://$GITHUB")
         }, body.lp(MATCH, WRAP, top = 12))
         add(context.sectionTitle(context.getString(R.string.made_with)), top = 20)
-        listOf("LiteRT" to "Apache 2.0", "YuNet" to "MIT", "EdgeFace-XS" to context.getString(R.string.non_commercial), "GeoNames" to "CC BY 4.0").forEach { (n, l) -> add(fact(n, l)) }
+        LICENCES.forEach { (name, use, licence, address) ->
+            body.addView(settingRow(0, name, context.getString(R.string.used_for, context.getString(use), licence), context.icon(R.drawable.ic_open, context.getColor(R.color.text_secondary))) {
+                browse("https://$address")
+            }, body.lp(MATCH, WRAP))
+        }
     }
 
     private fun browse(address: String) {
@@ -239,5 +293,19 @@ class AboutPage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.s
         catch (_: ActivityNotFoundException) { shell.toast(R.string.no_app) }
     }
 
-    private companion object { const val GITHUB = "github.com/mohdsabahat" }
+    private data class Licence(val name: String, val use: Int, val licence: String, val address: String)
+
+    private companion object {
+        const val GITHUB = "github.com/mohdsabahat"
+
+        /** Everything in the app or downloaded by it that somebody else made. */
+        val LICENCES = listOf(
+            Licence("EdgeFace-XS (Idiap)", R.string.matches_faces, "CC BY-NC-SA 4.0", "huggingface.co/Idiap/EdgeFace-XS-GAMMA"),
+            Licence("YuNet (Shiqi Yu)", R.string.finds_faces, "MIT", "github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE"),
+            Licence("GeoNames", R.string.place_names, "CC BY 4.0", "www.geonames.org"),
+            Licence("LiteRT (Google)", R.string.runs_models, "Apache 2.0", "github.com/google-ai-edge/LiteRT/blob/main/LICENSE"),
+            Licence("AndroidX", R.string.app_parts, "Apache 2.0", "github.com/androidx/androidx/blob/androidx-main/LICENSE.txt"),
+            Licence("Kotlin (JetBrains)", R.string.app_parts, "Apache 2.0", "github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt"),
+        )
+    }
 }

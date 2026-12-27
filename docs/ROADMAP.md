@@ -35,7 +35,8 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 
 ## M3 Indexing & Places
 - ☑ M3.1 Background, pausable indexer (D-62, D-63). Approved, merged
-- ⏸ M3.2 Places: offline map, place groups (place **names** approved with a one-time download, D-80; the real map stays deferred)
+- ☑ Place names by a one-time download, places by town, search by place (D-80, D-92, D-93), 0.9.0
+- ⏸ M3.2 Places: offline map, place groups (the real map stays deferred)
 
 ## M4 People
 - ☑ M4.1 Face grouping + review (yes/no, remembered), move/remove faces, cover photo, D-67, D-68 (approved, 0.3.0)
@@ -65,20 +66,22 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☐ T3 Check India map borders before any public share
 
 ## Missing (handoff or approved, not built)
-- Search: Places (waits for M3.2); text and things in photos (D-21); "Selfies" and "Nature"; album names; "or"; a custom date range; "only these people"
-- Places: offline map and place groups (M3.2); the current ones are sample data
+- Search: text and things in photos (D-21); "Selfies" and "Nature"; album names; "or"; a custom date range; "only these people"
+- Places: offline map and place groups (M3.2)
 - People: F1 leftovers (family filter, relation headings, "just me + partner", family and friends albums, birthdays); false faces (D-73, D-74)
 - Developer mode for the face model (M6.2)
 - Similar photos (M2.4); handoff "Later": hidden folder, subject lift, clean-up; copy text from a photo (D-21)
 - Polish (M7.1): large text, tablet layout, predictive back
 
 ## Next, in this order
-1. YuNet face finder (M4.4)
-2. Place names by a one-time download (M3.2, D-80), approved
+1. YuNet face finder (M4.4): done, 0.8.0
+2. Place names (D-80): done, 0.9.0
 3. "What's new" after an update, from the changelog (D-83)
 4. Lift a person out of a photo (D-81): first check the model's licence
 
 ## Ideas (not approved; ask before building)
+- Monuments (owner asked): name the sight a photo was taken at, from its position and the monuments, mosques, forts and temples in GeoNames. Only for photos with a position
+- SFace instead of EdgeFace (D-95), if the app is ever sold or spread widely
 - Two folders with the same name and the same parent name still look alike in Albums ("Camera (DCIM)" twice): show more of the path
 - Clean-up, more for the Clean up section (D-85): blurry shots, near-duplicates from bursts and forwards (the picture fingerprint is already saved), old screenshots
 - Locked album behind fingerprint: its photos leave Library, search, People and memories

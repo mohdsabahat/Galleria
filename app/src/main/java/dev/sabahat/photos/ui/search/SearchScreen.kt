@@ -18,6 +18,7 @@ import dev.sabahat.photos.data.FaceRef
 import dev.sabahat.photos.data.Indexer
 import dev.sabahat.photos.data.Person
 import dev.sabahat.photos.data.Photos
+import dev.sabahat.photos.data.Places
 import dev.sabahat.photos.data.SearchIndex
 import dev.sabahat.photos.domain.Search
 import dev.sabahat.photos.ui.*
@@ -46,6 +47,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
     private val recent = ArrayList(shell.prefs.getString(PREF_RECENT, "")!!.split('\n').filter { it.isNotEmpty() })
 
     private var index: SearchIndex? = null
+    private var places: Places? = null
     private var people = emptyList<Person>() // named ones, most photographed first
     private var shownIds: LongArray? = null
     private var loads = 0 // only the newest load is used
@@ -89,9 +91,11 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         Thread {
             val next = SearchIndex.load(app.contentResolver) ?: return@Thread
             val named = Indexer.people.people().filter { it.name.isNotEmpty() || it.relation != null }
+            val spots = Places.load(app)
             post {
                 if (load != loads) return@post
                 index = next
+                places = spots
                 people = named
                 fillStart()
                 update()
@@ -129,7 +133,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
 
     private fun fillStart() {
         start.removeAllViews()
-        start.addView(context.chipRow(Filter.entries.map { f ->
+        start.addView(context.chipRow(Filter.entries.filter { it != Filter.PLACES || (places?.located ?: 0) > 0 }.map { f ->
             context.chip(context.getString(f.title), iconRes = f.icon) { pick(f) }
         }), start.lp(MATCH, WRAP, top = 8))
 
@@ -183,13 +187,14 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
     }
 
     /** A filter chip opens the list of things to pick from. */
-    private fun pick(filter: Filter) = shell.push(Sheet(shell, context.getString(filter.title)) { _ ->
-        fun option(text: String, face: FaceRef? = null) = addView(context.row {
+    private fun pick(filter: Filter) = shell.push(Sheet(shell, context.getString(filter.title)) { sheet ->
+        fun option(text: String, face: FaceRef? = null, note: String? = null) = addView(context.row {
             minimumHeight = dp(if (face == null) 52 else 64)
             setPadding(dp(20), dp(4), dp(20), dp(4))
             background = context.ripple(null, 0)
             if (face != null) addView(face(face), lp(48, 48, end = 16))
             addView(context.label(text, 16), lp(0, WRAP, 1f))
+            note?.let { addView(context.secondary(it), lp(WRAP, WRAP, start = 12)) }
             asButton()
             setOnClickListener { shell.pop(); add(text) }
             if (face != null) addView(context.button(context.getString(R.string.leave_out), primary = false) { shell.pop(); add("${Search.NOT_LABEL} $text") }
@@ -204,6 +209,21 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
             Filter.DATES -> {
                 resources.getStringArray(R.array.date_ranges).forEach { option(it) }
                 index?.photos?.map { it.day.year }?.distinct()?.forEach { option(it.toString()) }
+            }
+            Filter.PLACES -> {
+                val list = places?.list
+                if (list != null) list.distinctBy { it.name }.forEach { p -> option(p.name, note = p.town.around) }
+                else {
+                    val n = places?.located ?: 0
+                    addView(context.secondary(resources.getQuantityString(R.plurals.places_offer, n, n), 15), lp(MATCH, WRAP, start = 20, end = 20))
+                    lateinit var get: TextView
+                    get = context.button(context.getString(R.string.download_places)) {
+                        get.isEnabled = false
+                        get.setText(R.string.downloading)
+                        shell.downloadPlaces { shell.close(sheet); load() }
+                    }
+                    addView(get, lp(MATCH, WRAP, start = 20, end = 20, top = 16))
+                }
             }
             Filter.TYPES -> resources.getStringArray(R.array.photo_types).forEach { option(it) }
         }
@@ -220,6 +240,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
                 it.screenshots, it.videos,
                 shell.favourites.newestFirst().toHashSet(),
                 LocalDate.now(),
+                places?.named.orEmpty(),
             )
         }
         val terms = search?.read(text).orEmpty()
@@ -251,6 +272,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         Search.Kind.PERSON -> R.drawable.ic_people
         Search.Kind.DATE -> R.drawable.ic_calendar
         Search.Kind.TYPE -> R.drawable.ic_type
+        Search.Kind.PLACE -> R.drawable.ic_places
         Search.Kind.UNKNOWN -> R.drawable.ic_search
     }
 
@@ -270,7 +292,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
     }
 
     private enum class Filter(val title: Int, val icon: Int) {
-        PEOPLE(R.string.people, R.drawable.ic_people), DATES(R.string.dates, R.drawable.ic_calendar), TYPES(R.string.types, R.drawable.ic_type),
+        PEOPLE(R.string.people, R.drawable.ic_people), PLACES(R.string.places, R.drawable.ic_places), DATES(R.string.dates, R.drawable.ic_calendar), TYPES(R.string.types, R.drawable.ic_type),
     }
 
     private companion object {

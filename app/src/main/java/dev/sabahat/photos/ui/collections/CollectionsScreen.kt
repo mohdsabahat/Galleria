@@ -11,9 +11,11 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.data.Collections
+import dev.sabahat.photos.data.Places
 import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.grid.HeaderOverlay
@@ -30,6 +32,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     private val body = context.column {}
     private val scroll = ScrollView(context).apply { clipToPadding = false; addView(body, LayoutParams(MATCH, WRAP)) }
     private var data: Collections? = null
+    private var places: Places? = null
     private var top = 0
     private var bottom = 0
     private val hero = OnThisDay(context, shell.loader, { shell.onTop(this) && hasWindowFocus() && overHero() }, ::openDay)
@@ -77,10 +80,11 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     }
 
     private fun load() {
-        val cr = context.applicationContext.contentResolver
+        val app = context.applicationContext
         Thread {
-            val next = Collections.load(cr) ?: return@Thread
-            post { data = next; fill() }
+            val next = Collections.load(app.contentResolver) ?: return@Thread
+            val spots = Places.load(app)
+            post { data = next; places = spots; fill() }
         }.start()
     }
 
@@ -100,13 +104,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
             section(R.string.memories)
             body.addView(strip(d.memories.map(::memoryCard)), body.lp(MATCH, WRAP))
         }
-        val places = shell.samples.places
-        section(R.string.places, R.string.sample_data) { shell.push(PlacesScreen(shell)) }
-        body.addView(strip(places.map { p ->
-            tile(p.name, count(p.count), p.ids.last(), PLACE_DP, PLACE_DP) {
-                shell.push(MixedListScreen(shell, p.name, context.getString(R.string.sample_data_after, count(p.count)), p.ids))
-            }
-        }), body.lp(MATCH, WRAP))
+        places?.let(::fillPlaces)
 
         section(R.string.types)
         val favourites = favourites().also { shownFavourites = it.size }
@@ -122,6 +120,30 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
         if (d.videos.isNotEmpty()) row(R.drawable.ic_video, context.getString(R.string.large_videos), Formatter.formatShortFileSize(context, d.videoBytes.filter { it >= LargeVideosScreen.LARGE }.sum())) { shell.push(LargeVideosScreen(shell, d.videos, d.videoBytes)) }
         row(R.drawable.ic_copies, context.getString(R.string.exact_copies), null) { shell.push(AllCopiesScreen(shell)) }
         if (Build.VERSION.SDK_INT >= 30) row(R.drawable.ic_delete, context.getString(R.string.trash), null) { shell.push(TrashScreen(shell)) }
+    }
+
+    /** Nothing at all when no photo has a position; an offer while the names are not there. */
+    private fun fillPlaces(p: Places) {
+        if (p.located == 0) return
+        val list = p.list
+        if (list == null) {
+            section(R.string.places)
+            lateinit var get: TextView
+            get = context.button(context.getString(R.string.download_places), primary = false) {
+                get.isEnabled = false
+                get.setText(R.string.downloading)
+                shell.downloadPlaces { load() }
+            }
+            body.addView(context.secondary(resources.getQuantityString(R.plurals.places_offer, p.located, p.located), 15), body.lp(MATCH, WRAP, start = 16, end = 16))
+            body.addView(get, body.lp(WRAP, WRAP, start = 16, top = 8))
+            return
+        }
+        if (list.isEmpty()) return
+        section(R.string.places) { shell.push(PlacesScreen(shell, list)) }
+        body.addView(strip(list.take(FEW_PLACES).map { one ->
+            val sub = context.countOf(one.ids.asList())
+            tile(one.name, sub, one.ids.last(), PLACE_DP, PLACE_DP) { shell.push(MixedListScreen(shell, one.name, sub, one.ids)) }
+        }), body.lp(MATCH, WRAP))
     }
 
     private fun count(n: Int) = resources.getQuantityString(R.plurals.photo_count, n, n)
@@ -205,11 +227,12 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
         const val FEW_ALBUMS = 6
         const val SLIDES = 20
         const val PLACE_DP = 128
+        const val FEW_PLACES = 10
     }
 }
 
 /** "12 photos · 3 videos", without the kind that is not there. */
-private fun Context.countOf(ids: List<Long>): String {
+internal fun Context.countOf(ids: List<Long>): String {
     val videos = ids.count { it in Videos }
     fun some(name: Int, n: Int) = resources.getQuantityString(name, n, n)
     return when (videos) {
