@@ -1,4 +1,4 @@
-# Memoria
+# Galleria
 
 Tiny, fast, offline Android photo gallery (faces, places, text search). Personal app, sideloaded, one developer. Full spec: `handoff.md`.
 
