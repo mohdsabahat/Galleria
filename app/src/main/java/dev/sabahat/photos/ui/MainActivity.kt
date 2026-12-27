@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.widget.TextView
 import androidx.core.view.WindowCompat
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.FaceCrops
 import dev.sabahat.photos.data.IndexJob
 import dev.sabahat.photos.data.Indexer
 import dev.sabahat.photos.data.PhotoLibrary
@@ -117,6 +118,7 @@ class MainActivity : Activity() {
         val span = if (intent.hasExtra("span")) intent.getIntExtra("span", 3) else null
         val pinchDemo = intent.getBooleanExtra("pinchdemo", false)
         loader.mosaic = intent.getBooleanExtra("mosaic", false)
+        FaceCrops.mosaic = loader.mosaic
         val s = AppShell(this, photos, loader) { GalleryView(it, span, stress, pinchDemo) }
         shell = s
         setContentView(s)

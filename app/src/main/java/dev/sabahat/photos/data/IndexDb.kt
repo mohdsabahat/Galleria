@@ -22,7 +22,7 @@ class IndexCounts(val total: Int, val done: Int, val faces: Int, val withFaces: 
  * `faces` is -1 until the file has been looked at for faces; `located` is 0 until its location could be read.
  * `tries` counts attempts that never finished (a file that brings the app down): three and it is left alone.
  */
-class IndexDb(context: Context) : SQLiteOpenHelper(context, "index.db", null, 1) {
+class IndexDb(context: Context) : SQLiteOpenHelper(context, "index.db", null, 3) {
 
     override fun onConfigure(db: SQLiteDatabase) { db.enableWriteAheadLogging() } // the screen reads while the indexer writes
 
@@ -34,9 +34,30 @@ class IndexDb(context: Context) : SQLiteOpenHelper(context, "index.db", null, 1)
         )
         db.execSQL("CREATE TABLE faces(photo INTEGER, x REAL, y REAL, w REAL, h REAL, score REAL, px INTEGER, look BLOB)")
         db.execSQL("CREATE INDEX faces_photo ON faces(photo)")
+        people(db)
+        corrections(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
+        if (from < 2) people(db) // what was read from the files stays
+        if (from < 3) corrections(db)
+    }
+
+    /** What the owner put right by hand: faces moved (`away` from whom, `person` to whom, 0 = nobody) and chosen covers. */
+    private fun corrections(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE moves(photo INTEGER, x REAL, person INTEGER, away INTEGER)")
+        db.execSQL("ALTER TABLE people ADD COLUMN cover_photo INTEGER")
+        db.execSQL("ALTER TABLE people ADD COLUMN cover_x REAL")
+    }
+
+    /** What grouping adds (see [PeopleStore]). */
+    private fun people(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE faces ADD COLUMN person INTEGER DEFAULT -1")
+        db.execSQL("CREATE INDEX faces_person ON faces(person)")
+        db.execSQL("CREATE TABLE people(id INTEGER PRIMARY KEY, name TEXT, relation TEXT)")
+        db.execSQL("CREATE TABLE questions(a INTEGER, b INTEGER, photo1 INTEGER, x1 REAL, photo2 INTEGER, x2 REAL, size INTEGER)")
+        db.execSQL("CREATE TABLE answers(photo1 INTEGER, x1 REAL, photo2 INTEGER, x2 REAL, answer INTEGER)")
+    }
 
     /** Make the rows match [files]: new ones are added, gone ones removed, edited ones start again. */
     fun sync(files: List<MediaFile>) = write { db ->

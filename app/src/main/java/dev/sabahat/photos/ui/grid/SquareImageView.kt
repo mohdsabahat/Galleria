@@ -18,8 +18,29 @@ class SquareImageView(context: Context) : ImageView(context) {
     var video = false
         set(value) { if (field != value) { field = value; invalidate() } }
 
+    /** While choosing photos: 0 not choosing, 1 an empty circle, 2 ticked. */
+    var mark = 0
+        set(value) { if (field != value) { field = value; invalidate() } }
+    private val ring by lazy { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; style = Paint.Style.STROKE; strokeWidth = dp(2).toFloat() } }
+    private val fill by lazy { Paint(Paint.ANTI_ALIAS_FLAG) }
+    private val tick by lazy { context.getDrawable(R.drawable.ic_check)!!.mutate().apply { setTint(0xFF000000.toInt()) } }
+
+    private fun drawMark(c: Canvas) {
+        val r = dp(12).toFloat()
+        val x = width - r - dp(8)
+        val y = r + dp(8)
+        fill.color = if (mark == 2) -1 else 0x66000000
+        c.drawCircle(x, y, r, fill)
+        c.drawCircle(x, y, r, ring)
+        if (mark != 2) return
+        val s = dp(9)
+        tick.setBounds(x.toInt() - s, y.toInt() - s, x.toInt() + s, y.toInt() + s)
+        tick.draw(c)
+    }
+
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
+        if (mark != 0) drawMark(c)
         if (!video) return
         val s = dp(20)
         val m = dp(6)

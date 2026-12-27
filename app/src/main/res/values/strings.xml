@@ -25,8 +25,30 @@
     <string name="show_as_bubbles">Show as bubbles</string>
     <string name="name_and_relation">Name and relation</string>
     <string name="filter_chip">"%1$s  %2$d"</string>
-    <string name="question_progress">Question %1$d of %2$d · sample data</string>
     <string name="name">Name</string>
+    <string name="unnamed">Unnamed</string>
+    <string name="use_as_cover">Use as cover</string>
+    <string name="cover_changed">Cover changed</string>
+    <string name="not_this_person">Not this person</string>
+    <string name="move_to">Move to…</string>
+    <string name="moved">Moved</string>
+    <string name="new_person">New person</string>
+    <string name="new_person_about">Somebody not in the list yet</string>
+    <string name="look_alike_title">Move these too?</string>
+    <string name="look_alike_about">They look like the ones you just moved. Tap a face to leave it where it is.</string>
+    <plurals name="move_these">
+        <item quantity="one">Move %d more</item>
+        <item quantity="other">Move %d more</item>
+    </plurals>
+    <string name="no_people_yet">No people yet. Your photos are still being read; see Settings, Storage.</string>
+    <plurals name="people_count">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <plurals name="questions_left">
+        <item quantity="one">%d question left</item>
+        <item quantity="other">%d questions left</item>
+    </plurals>
     <string name="several_names">Several names? Separate them with commas.</string>
     <string name="relation_to_you">Relation to you</string>
     <string name="save">Save</string>
