@@ -19,9 +19,9 @@ import dev.sabahat.photos.ui.grid.HeaderOverlay
 import dev.sabahat.photos.ui.settings.SettingsScreen
 import kotlin.math.hypot
 
-/** Places tab: map on the top third, a floating card for the selected place, all place groups below. */
+/** Places, opened from Collections: map on the top third, a floating card for the selected place, all place groups below. */
 class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
-    private val header = HeaderOverlay(context, context.getString(R.string.places), onPhotos = false).apply { setSubtitle(context.getString(R.string.sample_data)) }
+    private val header = HeaderOverlay(context, context.getString(R.string.places), onPhotos = false, onBack = { shell.pop() }).apply { setSubtitle(context.getString(R.string.sample_data)) }
     private val places = shell.samples.places
     private val map = MapView(context, places) { select(it) }
     private val cardPhoto = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipRound(10) }
@@ -33,6 +33,7 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
 
     init {
         setBackgroundColor(context.getColor(R.color.background))
+        isClickable = true
         card = context.row {
             background = context.ripple(context.rounded(context.getColor(R.color.dock), 16, context.getColor(R.color.dock_outline)), 16)
             elevation = dp(4).toFloat()
@@ -68,8 +69,6 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
     }
 
     private fun open(p: Place) = shell.push(PhotoListScreen(shell, p.name, context.getString(R.string.sample_data_after, resources.getQuantityString(R.plurals.photo_count, p.count, p.count)), p.ids))
-
-    override fun contentBottom() = list.top + list.contentBottom()
 
     override fun onInsets(top: Int, bottom: Int) {
         header.setTopInset(top)

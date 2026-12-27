@@ -10,7 +10,7 @@ import dev.sabahat.photos.R
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.people.PeopleScreen
 
-/** Appearance and the grouping switch work; so do the trash and the dock choices in Developer mode; the rest is design only. */
+/** Appearance and the grouping switch work; so do the dock choices in Developer mode; the rest is design only. */
 class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getString(R.string.settings)) {
     init {
         add(context.sectionTitle(context.getString(R.string.appearance)), top = 8)
@@ -33,7 +33,6 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
             shell.refreshPeople()
         }, top = 16)
         row(settingRow(R.drawable.ic_backup, context.getString(R.string.backup), context.getString(R.string.never_backed_up)) { shell.push(BackupPage(shell)) })
-        if (Build.VERSION.SDK_INT >= 30) row(settingRow(R.drawable.ic_delete, context.getString(R.string.trash), context.getString(R.string.trash_row)) { shell.push(TrashScreen(shell)) })
         row(settingRow(R.drawable.ic_storage, context.getString(R.string.storage), context.getString(R.string.storage_about)) { shell.push(StoragePage(shell)) })
         row(settingRow(R.drawable.ic_code, context.getString(R.string.developer_mode), context.getString(R.string.developer_about)) { shell.push(DeveloperPage(shell)) })
         row(settingRow(R.drawable.ic_info, context.getString(R.string.about), context.getString(R.string.about_about)) { shell.push(AboutPage(shell)) })
@@ -94,7 +93,7 @@ class DeveloperPage(shell: AppShell) : PageScreen(shell, shell.context.getString
         body.addView(context.choiceChips(resources.getStringArray(R.array.dock_styles).toList(), if (shell.prefs.getBoolean(AppShell.PREF_DOCK_B, false)) 1 else 0) { shell.setDockStyleB(it == 1) })
         if (Build.VERSION.SDK_INT >= 33) {
             add(context.sectionTitle(context.getString(R.string.dock_look)), top = 20)
-            body.addView(context.choiceChips(resources.getStringArray(R.array.dock_looks).toList(), if (shell.prefs.getBoolean(AppShell.PREF_DOCK_GLASS, false)) 1 else 0) { shell.setDockGlass(it == 1) })
+            body.addView(context.choiceChips(resources.getStringArray(R.array.dock_looks).toList(), if (shell.prefs.getBoolean(AppShell.PREF_DOCK_GLASS, true)) 1 else 0) { shell.setDockGlass(it == 1) })
         }
     }
 

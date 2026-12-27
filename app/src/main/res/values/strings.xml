@@ -115,7 +115,7 @@
     <string name="trash_row">Restore photos you deleted</string>
     <string name="trash_empty">Trash is empty</string>
     <string name="trash_about">Deleted photos stay here for 30 days, then Android removes them.</string>
-    <string name="tap_to_select">Tap photos to select them</string>
+    <string name="hold_to_select">Hold a photo to select</string>
     <string name="selected_count">%1$d selected</string>
     <string name="select_all">Select all</string>
     <string name="select_none">Select none</string>
@@ -125,12 +125,51 @@
     <string name="no_trash_here">This Android version has no trash. The photo cannot be brought back.</string>
     <string name="moved_to_trash">Moved to trash</string>
     <string name="undo">Undo</string>
-    <string name="location_permission">Allow photo location to remove it</string>
+    <string name="location_permission">Allow photo location to check it</string>
     <string name="location_none">This photo has no location</string>
     <string name="location_removed">Location removed</string>
     <string name="location_failed">The location could not be removed from this file</string>
     <string name="pin_about">Up to %1$d apps you use most. They appear in the details of every photo.</string>
     <string name="pin_full">Unpin an app first</string>
+    <string name="collections">Collections</string>
+    <string name="memories">Memories</string>
+    <string name="albums">Albums</string>
+    <string name="favourites">Favourites</string>
+    <string name="videos">Videos</string>
+    <string name="screenshots">Screenshots</string>
+    <string name="see_all">See all</string>
+    <string name="see_all_of">See all: %1$s</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="position">Position in the video</string>
+    <string name="cannot_play">This video cannot be played</string>
+    <string name="video_number">Video %1$d</string>
+    <string name="privacy_check">Privacy check</string>
+    <string name="checking">Checking…</string>
+    <string name="privacy_failed">This file could not be checked</string>
+    <string name="privacy_minor">Nothing serious, but the file does say this</string>
+    <string name="privacy_clean">No hidden details found</string>
+    <string name="privacy_limits">Checks what is stored in the file, on this phone only. It cannot judge what the picture shows: faces, documents, number plates, screens.</string>
+    <string name="p_location">Exact location</string>
+    <string name="p_location_why">Shows where this was taken, which can be your home.</string>
+    <string name="p_owner">Your name</string>
+    <string name="p_owner_why">The camera or an app wrote an owner or author into the file.</string>
+    <string name="p_serial">Camera serial number</string>
+    <string name="p_serial_why">Links all photos from the same camera to each other.</string>
+    <string name="p_video">Hidden video clip</string>
+    <string name="p_video_why">A motion photo also holds the seconds before the shot, often with sound.</string>
+    <string name="p_thumbnail">Hidden small copy</string>
+    <string name="p_thumbnail_why">Some editors leave the picture from before cropping or blurring in here.</string>
+    <string name="p_time">Exact time</string>
+    <string name="p_time_why">Shows when you were there.</string>
+    <string name="p_device">Phone or camera model</string>
+    <string name="p_device_why">Shows which device you use.</string>
+    <string name="p_software">Software</string>
+    <string name="p_software_why">Shows which app or system version made or edited it.</string>
+    <string name="p_notes">Hidden notes</string>
+    <string name="p_notes_why">A description or comment stored in the file.</string>
+    <string name="p_name">File name</string>
+    <string name="p_name_why">It can show the date, the app or where the picture came from.</string>
     <string name="status">Status</string>
     <string name="address">Address</string>
     <string name="load_time">Load time</string>
@@ -145,6 +184,22 @@
     <plurals name="photo_count">
         <item quantity="one">%d photo</item>
         <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="video_count">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <plurals name="years_ago">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <plurals name="privacy_warnings">
+        <item quantity="one">%d privacy risk</item>
+        <item quantity="other">%d privacy risks</item>
+    </plurals>
+    <plurals name="privacy_serious">
+        <item quantity="one">%d thing to know before you share this</item>
+        <item quantity="other">%d things to know before you share this</item>
     </plurals>
     <plurals name="days_left">
         <item quantity="one">%d day left</item>

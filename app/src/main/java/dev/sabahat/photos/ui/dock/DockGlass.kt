@@ -2,6 +2,7 @@ package dev.sabahat.photos.ui.dock
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RenderEffect
@@ -10,6 +11,7 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.view.View
 import androidx.annotation.RequiresApi
+import dev.sabahat.photos.R
 import dev.sabahat.photos.ui.dp
 import dev.sabahat.photos.ui.isNight
 
@@ -17,7 +19,8 @@ import dev.sabahat.photos.ui.isNight
  * The glass base of the dock: what lies behind it, blurred, bent along the edge like a thick lens, and held to a
  * brightness on which the labels stay readable over any photo. Done by the GPU, only for the dock's own area.
  *
- * [strength] is asked at every draw: 0 = nothing behind the dock, so no base at all; 1 = full glass.
+ * [strength] is asked at every draw: 0 = nothing behind the dock, so only a hairline shows where it is; 1 = full
+ * glass, whose own bright rim takes the hairline's place.
  * The view is [MARGIN_DP] larger than the dock on every side, for the shadow.
  */
 @RequiresApi(33)
@@ -25,6 +28,9 @@ class DockGlass(context: Context, private val behind: View, private val strength
     private val shader = RuntimeShader(GLASS)
     private val node = RenderNode("dockGlass")
     private val shapes = Path()
+    private val hairline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = resources.displayMetrics.density }
+    private val hairlineColor = context.getColor(R.color.dock_hairline)
+    private val outline = Path()
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
 
     init {
@@ -42,6 +48,10 @@ class DockGlass(context: Context, private val behind: View, private val strength
         shapes.reset()
         shapes.addRoundRect(m, m, barRight, m + 2 * r, r, r, Path.Direction.CW)
         shapes.addCircle(w - m - r, m + r, r, Path.Direction.CW)
+        val i = hairline.strokeWidth / 2 // the line stays inside the shape
+        outline.reset()
+        outline.addRoundRect(m + i, m + i, barRight - i, m + 2 * r - i, r - i, r - i, Path.Direction.CW)
+        outline.addCircle(w - m - r, m + r, r - i, Path.Direction.CW)
         node.setPosition(0, 0, w, h)
         val blur = RenderEffect.createBlurEffect(dp(BLUR_DP).toFloat(), dp(BLUR_DP).toFloat(), Shader.TileMode.CLAMP)
         node.setRenderEffect(RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"), blur))
@@ -49,6 +59,11 @@ class DockGlass(context: Context, private val behind: View, private val strength
 
     override fun onDraw(c: Canvas) {
         val a = strength()
+        if (a < 1f) {
+            hairline.color = hairlineColor
+            hairline.alpha = (Color.alpha(hairlineColor) * (1 - a)).toInt()
+            c.drawPath(outline, hairline)
+        }
         if (a <= 0f || !c.isHardwareAccelerated) return
         val rec = node.beginRecording()
         rec.translate((behind.left - left).toFloat(), (behind.top - top).toFloat())

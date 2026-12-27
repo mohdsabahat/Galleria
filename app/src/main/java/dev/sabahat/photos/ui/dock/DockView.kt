@@ -25,7 +25,7 @@ import dev.sabahat.photos.ui.rounded
 import kotlin.math.abs
 
 /**
- * Floating dock: Library, People, Places in one bar, Search in its own round button.
+ * Floating dock: Library, Collections, People in one bar, Search in its own round button.
  * [styleA]: a solid capsule slides under the selected tab and its icon and label invert.
  * Style B: no capsule; the selected tab has a filled icon and a bold label, the others are outlined and dimmed.
  */
@@ -76,8 +76,8 @@ class DockView(context: Context, private val onTab: (Int) -> Unit) : LinearLayou
         clipChildren = false
         bar.setPadding(dp(5), dp(5), dp(5), dp(5))
         addTab(context.getString(R.string.heading_library), R.drawable.ic_library, R.drawable.ic_library_filled)
+        addTab(context.getString(R.string.collections), R.drawable.ic_collections, R.drawable.ic_collections_filled)
         addTab(context.getString(R.string.people), R.drawable.ic_people, R.drawable.ic_people_filled)
-        addTab(context.getString(R.string.places), R.drawable.ic_places, R.drawable.ic_places_filled)
         addView(bar, LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
 
         val icon = context.icon(R.drawable.ic_search)

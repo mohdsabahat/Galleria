@@ -1,6 +1,5 @@
 package dev.sabahat.photos.data
 
-import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.CancellationSignal
@@ -8,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
-import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
 import android.widget.ImageView
@@ -35,6 +33,9 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
     private val inFlightPreloads = ConcurrentHashMap.newKeySet<Long>()
     private val seq = AtomicLong()
     private val main = Handler(Looper.getMainLooper())
+
+    /** For screenshots of the design: colours without anybody's pictures. */
+    @Volatile var mosaic = false
 
     // spike metrics
     val binds = AtomicInteger()
@@ -106,9 +107,9 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
 
     private fun run(task: Task) {
         if (task.cancelled) { inFlightPreloads.remove(task.id); return }
-        val bmp = try {
+        var bmp = try {
             cr.loadThumbnail(
-                ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, task.id),
+                photoUri(task.id),
                 Size(task.size, task.size),
                 task.signal,
             )
@@ -117,6 +118,7 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
         }
         inFlightPreloads.remove(task.id)
         if (bmp == null) return
+        if (mosaic) bmp = Bitmap.createScaledBitmap(bmp.copy(Bitmap.Config.ARGB_8888, false), 3, 3, true)
         memory.put(key(task.id, bucket(task.size)), bmp)
         colors.putIfAbsent(task.id, Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0))
         synchronized(latencies) { latencies.add(SystemClock.uptimeMillis() - task.queuedAt) }

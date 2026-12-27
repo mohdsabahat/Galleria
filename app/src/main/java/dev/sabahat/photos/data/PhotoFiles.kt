@@ -13,30 +13,37 @@ import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.IOException
 
-fun photoUri(id: Long): Uri = ContentUris.withAppendedId(Media.EXTERNAL_CONTENT_URI, id)
+/** Address of a photo, or of a video when [Videos] knows it is one. */
+fun photoUri(id: Long): Uri = ContentUris.withAppendedId(if (id in Videos) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else Media.EXTERNAL_CONTENT_URI, id)
 
 /** Favourites are kept by the app: Android's own flag would ask for permission at every tap. */
 class Favourites(context: Context) {
     private val prefs = context.getSharedPreferences("favourites", Context.MODE_PRIVATE)
     operator fun contains(id: Long) = prefs.contains(id.toString())
+    fun newestFirst() = prefs.all.keys.map { it.toLong() }.sortedDescending()
     fun set(id: Long, on: Boolean) = prefs.edit().apply { if (on) putBoolean(id.toString(), true) else remove(id.toString()) }.apply()
 }
 
-class TrashedPhoto(val id: Long, val daysLeft: Int)
+class TrashedPhoto(val id: Long, val expires: Long, val daysLeft: Int)
 
 object PhotoFiles {
     /** What is in Android's trash, last deleted first. Null when it could not be read. Blocking. */
     @RequiresApi(30)
-    fun trashed(cr: ContentResolver): List<TrashedPhoto>? = try {
-        val args = Bundle().apply {
-            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
-            putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${Media.DATE_EXPIRES} DESC, ${Media._ID} DESC")
-        }
-        cr.query(Media.EXTERNAL_CONTENT_URI, arrayOf(Media._ID, Media.DATE_EXPIRES), args, null)?.use { c ->
+    fun trashed(cr: ContentResolver): List<TrashedPhoto>? {
+        val photos = trashed(cr, Media.EXTERNAL_CONTENT_URI) ?: return null
+        val videos = trashed(cr, MediaStore.Video.Media.EXTERNAL_CONTENT_URI).orEmpty() // empty without the permission
+        Videos.add(videos.map { it.id })
+        return (photos + videos).sortedWith(compareByDescending<TrashedPhoto> { it.expires }.thenByDescending { it.id })
+    }
+
+    @RequiresApi(30)
+    private fun trashed(cr: ContentResolver, from: Uri): List<TrashedPhoto>? = try {
+        val args = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY) }
+        cr.query(from, arrayOf(Media._ID, Media.DATE_EXPIRES), args, null)?.use { c ->
             val now = System.currentTimeMillis() / 1000
             List(c.count) {
                 c.moveToNext()
-                TrashedPhoto(c.getLong(0), ((c.getLong(1) - now + DAY - 1) / DAY).toInt().coerceAtLeast(0))
+                TrashedPhoto(c.getLong(0), c.getLong(1), ((c.getLong(1) - now + DAY - 1) / DAY).toInt().coerceAtLeast(0))
             }
         }
     } catch (_: Exception) { null }
@@ -46,7 +53,7 @@ object PhotoFiles {
         cr.openInputStream(MediaStore.setRequireOriginal(photoUri(id)))?.use { hasLocation(ExifInterface(it)) }
     } catch (_: Exception) { null }
 
-    private fun hasLocation(exif: ExifInterface) =
+    internal fun hasLocation(exif: ExifInterface) =
         GPS_TAGS.any { exif.getAttribute(it) != null } || xmpHasLocation(exif)
 
     private fun xmpHasLocation(exif: ExifInterface) =

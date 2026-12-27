@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.data.ThumbnailLoader
+import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.ui.ripple
 import dev.sabahat.photos.ui.viewer.TileSource
 
@@ -72,11 +73,13 @@ class PhotoGridAdapter(
         val id = idAt(position)
         if (id == null) {
             holder.id = -1L
+            v.video = false
             v.setImageDrawable(null)
             v.visibility = View.INVISIBLE
             return
         }
         v.visibility = View.VISIBLE
+        v.video = id in Videos
         v.contentDescription = describe?.invoke(position - pad) ?: v.context.getString(R.string.photo_number, position - pad + 1)
         holder.id = id
         loader.binds.incrementAndGet()

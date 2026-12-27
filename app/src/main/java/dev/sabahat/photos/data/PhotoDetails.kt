@@ -1,7 +1,6 @@
 package dev.sabahat.photos.data
 
 import android.content.ContentResolver
-import android.content.ContentUris
 import android.provider.MediaStore.Images.Media
 import java.time.Instant
 import java.time.ZoneId
@@ -13,7 +12,7 @@ class PhotoDetails(val date: String, val time: String, val name: String, val siz
         /** Blocking: call off the main thread. */
         fun load(cr: ContentResolver, id: Long): PhotoDetails? = try {
             cr.query(
-                ContentUris.withAppendedId(Media.EXTERNAL_CONTENT_URI, id),
+                photoUri(id),
                 arrayOf(Media.DATE_TAKEN, Media.DATE_ADDED, Media.DISPLAY_NAME, Media.SIZE, Media.WIDTH, Media.HEIGHT, Media.RELATIVE_PATH),
                 null, null, null,
             )?.use { c ->

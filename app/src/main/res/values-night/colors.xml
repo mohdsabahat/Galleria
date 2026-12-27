@@ -7,5 +7,6 @@
     <color name="sheet">#242424</color>
     <color name="dock">#161616</color>
     <color name="dock_outline">#2EFFFFFF</color>
+    <color name="dock_hairline">#3DFFFFFF</color>
     <color name="map_line">#2A2A2A</color>
 </resources>

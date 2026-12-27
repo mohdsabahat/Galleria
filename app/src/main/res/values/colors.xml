@@ -9,5 +9,6 @@
     <color name="sheet">#FFFFFF</color>
     <color name="dock">#FFFFFF</color>
     <color name="dock_outline">#1F000000</color>
+    <color name="dock_hairline">#2E000000</color>
     <color name="map_line">#DADADA</color>
 </resources>

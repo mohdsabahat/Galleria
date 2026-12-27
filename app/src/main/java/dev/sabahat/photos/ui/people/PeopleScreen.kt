@@ -2,6 +2,8 @@ package dev.sabahat.photos.ui.people
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -20,6 +22,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 /** People tab: bubbles or small cards (remembered), the review card, and the opt-in page when grouping is off. */
 class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
@@ -151,18 +154,22 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
 }
 
 /**
- * Packed circles: most photographed person largest and central, diameter grows with the square root of the count.
+ * Packed circles. Size = how many photos (diameter grows with the square root of the count). Distance from the
+ * middle = how close the person is to the owner: "Me" in the centre, then family, friends, everybody else. Without
+ * a "Me" the most photographed person is in the centre.
  * As wide as the screen when everybody fits on it. Otherwise wider as well as higher, in the shape of the screen,
  * so nobody is far from the middle; [frame] then lets it be dragged in every direction.
- * Behind the people: thin orbits around the central one with a few small dots on them, and a ring around everybody.
+ * Behind the people: a soft light around the centre and a scatter of fine dots.
  */
-class BubbleCloud(shell: AppShell, private val people: List<Person>, private val frame: PanView, onOpen: (Person) -> Unit) : ViewGroup(shell.context) {
+class BubbleCloud(shell: AppShell, everybody: List<Person>, private val frame: PanView, onOpen: (Person) -> Unit) : ViewGroup(shell.context) {
     private class Spot(val x: Float, val y: Float, val r: Float)
 
+    private val people = everybody.sortedWith(compareBy<Person> { closeness(it.relation) }.thenByDescending { it.count })
     private fun labelH(i: Int) = dp(if (i == 0) 38 else 20) // the central person also shows the count
     private val ink = context.getColor(R.color.text)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = ink }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink }
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private var spots = emptyList<Spot>()
     private val biggest = people.maxOf { it.count }
 
@@ -191,19 +198,29 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, private val
 
     private fun diameter(p: Person) = dp(168) * sqrt(p.count / biggest.toFloat()).coerceAtLeast(64f / 168f)
 
-    /** Walk outwards on a spiral from the centre until the circle fits between the ones already placed. */
+    /**
+     * Walk outwards on a spiral until the circle fits between the ones already placed. Everybody starts in another
+     * direction, so the cloud grows evenly and nobody lines up; a less close group starts further out, so it
+     * cannot slip into a gap next to the centre.
+     */
     private fun pack(width: Int): List<Spot> {
         val placed = ArrayList<Spot>()
         val gap = dp(6)
+        var group = 0
+        var from = 0f                    // where the current group starts
+        val distances = ArrayList<Float>() // of the current group
         for ((i, p) in people.withIndex()) {
+            val g = closeness(p.relation)
+            if (g != group) { group = g; if (distances.isNotEmpty()) from = distances.average().toFloat(); distances.clear() }
+            val start = i * 2.4f // golden angle
             val r = diameter(p) / 2 + labelH(i) / 2f + gap // room for the name underneath
             var angle = 0f
             while (true) {
-                val dist = angle * dp(2)
-                val x = cos(angle) * dist
-                val y = sin(angle) * dist
+                val dist = from + angle * dp(2)
+                val x = cos(start + angle) * dist
+                val y = sin(start + angle) * dist
                 val fits = x - r >= -width / 2f && x + r <= width / 2f
-                if (fits && placed.none { hypot(it.x - x, it.y - y) < it.r + r }) { placed += Spot(x, y, r); break }
+                if (fits && placed.none { hypot(it.x - x, it.y - y) < it.r + r }) { placed += Spot(x, y, r); distances += dist; break }
                 angle += 0.12f
                 if (angle > 400f) { placed += Spot(0f, (placed.maxOfOrNull { it.y + it.r } ?: 0f) + r, r); break }
             }
@@ -221,6 +238,7 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, private val
         val key = screenW.toLong() shl 32 or screenH.toLong()
         if (key != packedFor) {
             packedFor = key
+            glow.shader = null
             packedW = screenW
             spots = pack(packedW)
             while (packedH() > screenH * (packedW / screenW.toFloat()) && packedW < screenW * 4) {
@@ -243,23 +261,16 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, private val
         val cx = me.x
         val cy = me.y - labelH(0) / 2f
         val inner = diameter(people[0]) / 2
-        line.strokeWidth = dp(1).toFloat()
-        line.alpha = 0x34
-        val far = max(hypot(cx, cy), hypot(width - cx, height - cy))
-        var orbit = inner * 1.7f
-        var n = 0
-        while (orbit < far) {
-            c.drawCircle(cx, cy, orbit, line)
-            repeat(DOTS) {
-                val angle = n * 2.4f // golden angle: looks scattered, never lines up
-                val x = cx + cos(angle) * orbit
-                val y = cy + sin(angle) * orbit
-                val r = dp(1.5f + n % 3).toFloat()
-                dot.alpha = 0x50 + 0x28 * (n % 3)
-                if (spots.none { hypot(it.x - x, it.y - y) < it.r + r }) c.drawCircle(x, y, r, dot)
-                n++
-            }
-            orbit += inner * 0.95f
+        if (glow.shader == null) glow.shader = RadialGradient(cx, cy, inner * 3.2f, intArrayOf(ink and 0xFFFFFF or 0x2A000000, ink and 0xFFFFFF or 0x0E000000, ink and 0xFFFFFF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, inner * 3.2f, glow)
+        val random = Random(3) // the same dots at every draw
+        repeat((width.toLong() * height / dp(46) / dp(46)).toInt()) {
+            val x = random.nextFloat() * width
+            val y = random.nextFloat() * height
+            val size = random.nextFloat()
+            val r = dp(0.8f + 1.6f * size * size).toFloat()
+            dot.alpha = 0x28 + (random.nextFloat() * 0x50).toInt()
+            if (spots.none { hypot(it.x - x, it.y - y) < it.r + r }) c.drawCircle(x, y, r, dot)
         }
         for (i in spots.indices) { // a ring just outside each photo, stronger around the central one
             line.strokeWidth = dp(if (i == 0) 2 else 1).toFloat()
@@ -277,5 +288,13 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, private val
         }
     }
 
-    private companion object { const val DOTS = 12 } // tried per orbit; those behind a person are left out
+    private companion object {
+        /** 0 = the owner, 1 = close family, 2 = friends, 3 = everybody else and people without a relation. */
+        fun closeness(relation: String?) = when (relation) {
+            "Me" -> 0
+            "Partner", "Child", "Father", "Mother", "Sister", "Brother" -> 1
+            "Friend" -> 2
+            else -> 3
+        }
+    }
 }

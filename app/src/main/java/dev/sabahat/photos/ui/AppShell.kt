@@ -24,10 +24,10 @@ import dev.sabahat.photos.data.Favourites
 import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.data.Samples
 import dev.sabahat.photos.data.ThumbnailLoader
+import dev.sabahat.photos.ui.collections.CollectionsScreen
 import dev.sabahat.photos.ui.dock.DockGlass
 import dev.sabahat.photos.ui.dock.DockView
 import dev.sabahat.photos.ui.people.PeopleScreen
-import dev.sabahat.photos.ui.places.PlacesScreen
 import dev.sabahat.photos.ui.search.SearchScreen
 import dev.sabahat.photos.ui.viewer.TileSource
 import dev.sabahat.photos.ui.viewer.ViewerScreen
@@ -35,7 +35,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Holds the four tabs side by side (Library, People, Places, Search), the floating dock above them, and a stack
+ * Holds the four tabs side by side (Library, Collections, People, Search), the floating dock above them, and a stack
  * of pushed screens above both. Tabs change by tapping the dock or swiping sideways; both drive the same
  * [position], which the dock follows.
  */
@@ -86,7 +86,7 @@ class AppShell(
         addView(pageHost, LayoutParams(MATCH, MATCH))
         addView(dock, LayoutParams(minOf(resources.displayMetrics.widthPixels - dp(32), dp(360)), dp(DockView.HEIGHT_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         dock.styleA = !prefs.getBoolean(PREF_DOCK_B, false)
-        setDockGlass(prefs.getBoolean(PREF_DOCK_GLASS, false))
+        showDockGlass(prefs.getBoolean(PREF_DOCK_GLASS, true))
         page(0)
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -107,8 +107,8 @@ class AppShell(
 
     private fun page(i: Int): Screen = pages[i] ?: when (i) {
         0 -> library(this)
-        1 -> PeopleScreen(this)
-        2 -> PlacesScreen(this)
+        1 -> CollectionsScreen(this)
+        2 -> PeopleScreen(this)
         else -> SearchScreen(this)
     }.also {
         pages[i] = it
@@ -123,6 +123,7 @@ class AppShell(
         settle?.cancel()
         page(target)
         tab = target
+        pages[target]?.onShown()
         hideKeyboard()
         updateStatusBar()
         settle = SpringAnimation(FloatValueHolder(position)).apply {
@@ -229,6 +230,7 @@ class AppShell(
         hideKeyboard()
         s.closing = true
         s.onRemoved()
+        if (stack.isEmpty()) pages[tab]?.onShown()
         updateBelow()
         if (!s.animateOut { removeView(s) }) {
             s.animate().alpha(0f).translationX(if (s is ViewerScreen) 0f else width / 6f).setDuration(160).withEndAction { removeView(s) }.start()
@@ -247,10 +249,11 @@ class AppShell(
         return true
     }
 
-    /** Only the library follows changes; screens already open keep the list they were opened with. */
+    /** Only the library and the collections follow changes; screens already open keep the list they were opened with. */
     fun updatePhotos(next: Photos) {
         photos = next
         pages[0]?.onPhotos(next, visible = tab == 0 && stack.isEmpty())
+        pages[1]?.onPhotos(next, visible = tab == 1 && stack.isEmpty())
     }
 
     /** With [tiles] the photo grows out of its tile and shrinks back into it. */
@@ -280,6 +283,8 @@ class AppShell(
         done()
         trashChanged(ids.first())
     }
+
+    fun deleteForever(ids: List<Long>, done: () -> Unit) = actions.deleteForever(ids) { done(); trashChanged(null) }
 
     private fun trashChanged(restored: Long?) {
         pages.forEach { it?.onTrashChanged(restored) }
@@ -321,6 +326,8 @@ class AppShell(
         v.animate().alpha(0f).setDuration(150).withEndAction { removeView(v) }.start()
     }
 
+    fun openTrashed(ids: LongArray, index: Int, tiles: TileSource) = push(ViewerScreen(this, ids, index, tiles, inTrash = true))
+
     /** Everything that is only a design so far ends here. */
     fun notBuilt() = toast(R.string.not_built)
 
@@ -334,6 +341,10 @@ class AppShell(
     /** Glass needs Android 13; before that the dock keeps its solid base. */
     fun setDockGlass(on: Boolean) {
         prefs.edit().putBoolean(PREF_DOCK_GLASS, on).apply()
+        showDockGlass(on)
+    }
+
+    private fun showDockGlass(on: Boolean) {
         glass?.let(::removeView)
         glass = null
         if (on && Build.VERSION.SDK_INT >= 33) {
@@ -359,7 +370,7 @@ class AppShell(
         return if (part == 0f) of(left) else of(left) * (1 - part) + of(left + 1) * part
     }
 
-    fun refreshPeople() { (pages[1] as? PeopleScreen)?.fill() }
+    fun refreshPeople() { (pages[2] as? PeopleScreen)?.fill() }
 
     fun restart() = activity.recreate()
 
