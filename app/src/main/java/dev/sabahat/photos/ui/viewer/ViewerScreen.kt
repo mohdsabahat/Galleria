@@ -41,6 +41,7 @@ import dev.sabahat.photos.data.ExactCopies
 import dev.sabahat.photos.data.FaceRef
 import dev.sabahat.photos.data.PhotoDetails
 import dev.sabahat.photos.data.PhotoFiles
+import dev.sabahat.photos.data.Places
 import dev.sabahat.photos.data.PrivacyCheck
 import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.data.FaceCrops
@@ -654,7 +655,11 @@ class ViewerScreen(
             line(context.getString(R.string.file), d.name)
             line(context.getString(R.string.size), context.getString(R.string.size_and_pixels, d.size, d.pixels))
             line(context.getString(R.string.folder), d.folder)
-            line(context.getString(R.string.place), context.getString(R.string.comes_with_places))
+            val place = context.label("", 15)
+            val placeLine = context.column { addView(context.secondary(context.getString(R.string.place), 12)); addView(place) }.apply { visibility = View.GONE }
+            addView(placeLine, lp(MATCH, WRAP, start = 20, end = 20, top = 10))
+            val (app, id) = context.applicationContext to ids[index]
+            Thread { Places.of(app, id)?.let { name -> placeLine.post { place.text = name; placeLine.visibility = View.VISIBLE } } }.start()
             showPeople(this, ids[index])
             if (inTrash) return@Sheet
             addView(View(context).apply { setBackgroundColor(context.getColor(R.color.dock_outline)) }, lp(MATCH, 1, top = 16, bottom = 4))

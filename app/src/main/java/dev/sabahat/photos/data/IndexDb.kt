@@ -177,6 +177,17 @@ class IndexDb(context: Context) : SQLiteOpenHelper(context, "index.db", null, 6)
         IndexCounts(c.getInt(0), c.getInt(1), c.getInt(2), c.getInt(3))
     }
 
+    class Spot(val id: Long, val lat: Double, val lon: Double)
+
+    /** Every file with a position, oldest first, without the trash. */
+    fun located(): List<Spot> = spots("trashed = 0 AND lat IS NOT NULL ORDER BY taken, id")
+
+    fun position(id: Long): Spot? = spots("id = $id AND lat IS NOT NULL").firstOrNull()
+
+    private fun spots(where: String) = readableDatabase.rawQuery("SELECT id, lat, lon FROM photos WHERE $where", null).use { c ->
+        ArrayList<Spot>().apply { while (c.moveToNext()) add(Spot(c.getLong(0), c.getDouble(1), c.getDouble(2))) }
+    }
+
     /** The average colour of every file that has one, for tiles that have no picture yet. */
     fun colors(each: (id: Long, color: Int) -> Unit) = readableDatabase.rawQuery("SELECT id, color FROM photos WHERE info = 1", null).use { c ->
         while (c.moveToNext()) if (!c.isNull(1)) each(c.getLong(0), c.getInt(1))

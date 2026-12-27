@@ -24,7 +24,7 @@ import androidx.dynamicanimation.animation.SpringForce
 import dev.sabahat.photos.data.Favourites
 import dev.sabahat.photos.data.Indexer
 import dev.sabahat.photos.data.Photos
-import dev.sabahat.photos.data.Samples
+import dev.sabahat.photos.data.PlaceNames
 import dev.sabahat.photos.data.ThumbnailLoader
 import dev.sabahat.photos.ml.FaceModel
 import dev.sabahat.photos.ui.collections.CollectionsScreen
@@ -51,7 +51,6 @@ class AppShell(
     val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
     var photos = initialPhotos
         private set
-    val samples by lazy { Samples(initialPhotos) } // made-up data: stays as it was at launch
 
     val favourites = Favourites(context)
     val actions = PhotoActions(activity) { toast(it) }
@@ -355,7 +354,6 @@ class AppShell(
     fun openTrashed(ids: LongArray, index: Int, tiles: TileSource) = push(ViewerScreen(this, ids, index, tiles, inTrash = true))
 
     /** Everything that is only a design so far ends here. */
-    fun notBuilt() = toast(R.string.not_built)
 
     fun toast(res: Int) = toast(context.getString(res))
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -420,6 +418,15 @@ class AppShell(
             refreshPeople()
         }
         done(ok)
+    }
+
+    /** The owner has agreed to the download of the place names. */
+    fun downloadPlaces(done: () -> Unit) {
+        val app = context.applicationContext
+        Thread {
+            val ok = PlaceNames.download(app)
+            post { if (!ok) toast(R.string.download_failed); done() }
+        }.start()
     }
 
     fun refreshPeople() { (pages[2] as? PeopleScreen)?.fill() }

@@ -58,6 +58,9 @@ object Indexer {
     /** Average colours for the grid's empty tiles; called on the indexer's thread. */
     var colors: ((Long, Int) -> Unit)? = null
 
+    /** Where photos were taken. */
+    val places: IndexDb get() = db
+
     @Synchronized
     fun init(context: Context) {
         if (::app.isInitialized) return
