@@ -18,7 +18,7 @@ import dev.sabahat.photos.ui.grid.GalleryView
 import dev.sabahat.photos.ui.viewer.ZoomDemo
 
 /**
- * Entry point. Extras for testing: span (int), stress (boolean: repeat photos up to 10,000), pinchdemo (boolean), zoomdemo (boolean), facebench (boolean).
+ * Entry point. Extras for testing: span (int), stress (boolean: repeat photos up to 10,000), pinchdemo (boolean), zoomdemo (boolean), mosaic (boolean: colours instead of photos, for screenshots), facebench (boolean).
  */
 class MainActivity : Activity() {
     private var shell: AppShell? = null
@@ -48,10 +48,17 @@ class MainActivity : Activity() {
             Thread { dev.sabahat.photos.ml.FaceBench.run(this) }.start()
         }
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+        val video = Manifest.permission.READ_MEDIA_VIDEO
         if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
             showGallery()
+            // Installed before videos were shown: one permission more, asked once.
+            val prefs = getSharedPreferences("ui", MODE_PRIVATE)
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(video) != PackageManager.PERMISSION_GRANTED && !prefs.getBoolean("asked_video", false)) {
+                prefs.edit().putBoolean("asked_video", true).apply()
+                requestPermissions(arrayOf(video), 2)
+            }
         } else {
-            requestPermissions(arrayOf(permission), 1)
+            requestPermissions(if (Build.VERSION.SDK_INT >= 33) arrayOf(permission, video) else arrayOf(permission), 1)
         }
     }
 
@@ -95,6 +102,7 @@ class MainActivity : Activity() {
         val photos = if (stress) loaded.cycled(10_000) else loaded
         val span = if (intent.hasExtra("span")) intent.getIntExtra("span", 3) else null
         val pinchDemo = intent.getBooleanExtra("pinchdemo", false)
+        loader.mosaic = intent.getBooleanExtra("mosaic", false)
         val s = AppShell(this, photos, loader) { GalleryView(it, span, stress, pinchDemo) }
         shell = s
         setContentView(s)

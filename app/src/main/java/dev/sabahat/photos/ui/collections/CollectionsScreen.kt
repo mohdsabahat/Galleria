@@ -1,0 +1,189 @@
+package dev.sabahat.photos.ui.collections
+
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import dev.sabahat.photos.R
+import dev.sabahat.photos.data.Collections
+import dev.sabahat.photos.data.Photos
+import dev.sabahat.photos.ui.*
+import dev.sabahat.photos.ui.grid.HeaderOverlay
+import dev.sabahat.photos.ui.places.PlacesScreen
+import dev.sabahat.photos.ui.settings.SettingsScreen
+import java.time.format.DateTimeFormatter
+
+/**
+ * Collections tab: memories first, then places, kinds of photos, albums and the trash. A section without photos is
+ * left out. Everything but the places (sample data until M3.2) is real.
+ */
+class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
+    private val header = HeaderOverlay(context, context.getString(R.string.collections), onPhotos = false)
+    private val body = context.column {}
+    private val scroll = ScrollView(context).apply { clipToPadding = false; addView(body, LayoutParams(MATCH, WRAP)) }
+    private var data: Collections? = null
+    private var shownFavourites = -1
+
+    init {
+        setBackgroundColor(context.getColor(R.color.background))
+        addView(scroll, LayoutParams(MATCH, MATCH))
+        addView(header, LayoutParams(MATCH, WRAP))
+        header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
+        load()
+    }
+
+    private fun load() {
+        val cr = context.applicationContext.contentResolver
+        Thread {
+            val next = Collections.load(cr) ?: return@Thread
+            post { data = next; fill() }
+        }.start()
+    }
+
+    override fun onPhotos(photos: Photos, visible: Boolean) = load()
+    override fun onShown() { if (data != null && favourites().size != shownFavourites) fill() }
+
+    private fun favourites() = data?.let { d -> shell.favourites.newestFirst().filter { it in d.images }.toLongArray() } ?: LongArray(0)
+
+    private fun fill() {
+        val d = data ?: return
+        body.removeAllViews()
+        if (d.memories.isNotEmpty()) {
+            section(R.string.memories)
+            body.addView(strip(d.memories.map(::memoryCard)), body.lp(MATCH, WRAP))
+        }
+        val places = shell.samples.places
+        section(R.string.places, R.string.sample_data) { shell.push(PlacesScreen(shell)) }
+        body.addView(strip(places.map { p ->
+            tile(p.name, count(p.count), p.ids.last(), PLACE_DP, PLACE_DP) {
+                shell.push(PhotoListScreen(shell, p.name, context.getString(R.string.sample_data_after, count(p.count)), p.ids))
+            }
+        }), body.lp(MATCH, WRAP))
+
+        section(R.string.types)
+        val favourites = favourites().also { shownFavourites = it.size }
+        kind(R.drawable.ic_heart, R.string.favourites, favourites)
+        kind(R.drawable.ic_video, R.string.videos, d.videos)
+        kind(R.drawable.ic_device, R.string.screenshots, d.screenshots)
+
+        section(R.string.albums, action = if (d.albums.size > FEW_ALBUMS) ({ shell.push(AlbumsScreen(shell, d.albums)) }) else null)
+        body.addView(albumRows(shell, d.albums.take(FEW_ALBUMS)))
+
+        if (Build.VERSION.SDK_INT >= 30) row(R.drawable.ic_delete, context.getString(R.string.trash), null, top = 12) { shell.push(TrashScreen(shell)) }
+    }
+
+    private fun count(n: Int) = resources.getQuantityString(R.plurals.photo_count, n, n)
+
+    private fun section(title: Int, note: Int = 0, action: (() -> Unit)? = null) = body.addView(context.row {
+        minimumHeight = dp(48)
+        addView(context.sectionTitle(context.getString(title)))
+        addView(if (note != 0) context.secondary(context.getString(note)) else View(context), lp(0, WRAP, 1f, start = 8))
+        action?.let { a ->
+            addView(context.label(context.getString(R.string.see_all), 14, bold = true).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, dp(12), 0)
+                background = context.ripple(null)
+                contentDescription = context.getString(R.string.see_all_of, context.getString(title))
+                asButton(); setOnClickListener { a() }
+            }, lp(WRAP, 48))
+        }
+    }, body.lp(MATCH, WRAP, start = 16, end = 4, top = 12))
+
+    private fun kind(icon: Int, name: Int, ids: LongArray) {
+        if (ids.isNotEmpty()) row(icon, context.getString(name), ids.size) { shell.push(PhotoListScreen(shell, context.getString(name), count(ids.size).takeIf { name != R.string.videos } ?: resources.getQuantityString(R.plurals.video_count, ids.size, ids.size), ids)) }
+    }
+
+    private fun row(icon: Int, name: String, n: Int?, top: Int = 0, onClick: () -> Unit) = body.addView(context.row {
+        minimumHeight = dp(56)
+        setPadding(dp(16), 0, dp(16), 0)
+        background = context.ripple(null, 0)
+        addView(context.icon(icon), lp(24, 24, end = 16))
+        addView(context.label(name, 16), lp(0, WRAP, 1f))
+        n?.let { addView(context.secondary("%,d".format(it), 15), lp(WRAP, WRAP, end = 8)) }
+        addView(context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)), lp(24, 24))
+        asButton(); setOnClickListener { onClick() }
+    }, body.lp(MATCH, WRAP, top = top))
+
+    private fun strip(cards: List<View>) = context.chipRow(cards)
+
+    private fun memoryCard(m: Collections.Memory): View {
+        val title = if (m.yearsAgo > 0) resources.getQuantityString(R.plurals.years_ago, m.yearsAgo, m.yearsAgo) else m.day.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+        val sub = if (m.yearsAgo > 0) m.day.format(DateTimeFormatter.ofPattern("d MMMM yyyy")) else count(m.ids.size)
+        return tile(title, sub, m.cover, 200, 260, large = true) { shell.push(PhotoListScreen(shell, title, sub, m.ids)) }
+    }
+
+    private fun tile(title: String, sub: String, id: Long, w: Int, h: Int, large: Boolean = false, onClick: () -> Unit) = FrameLayout(context).apply {
+        val radius = if (large) 20 else 12
+        layoutParams = ViewGroup.LayoutParams(dp(w), dp(h))
+        clipRound(radius)
+        foreground = context.ripple(null, radius)
+        addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(context.getColor(R.color.surface))
+            shell.loader.into(this, id, dp(maxOf(w, h)))
+        }, FrameLayout.LayoutParams(dp(w), dp(h)))
+        addView(context.column {
+            // Only as dark as white text needs, and only where the text is.
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0x99000000.toInt(), 0xCC000000.toInt()))
+            val side = if (large) 16 else 10
+            setPadding(dp(side), dp(if (large) 48 else 24), dp(side), dp(if (large) 14 else 8))
+            addView(context.label(title, if (large) 22 else 14, -1, bold = true).singleLine())
+            addView(context.label(sub, if (large) 14 else 12, 0xE6FFFFFF.toInt()).singleLine())
+        }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        contentDescription = context.getString(R.string.name_and_count, title, sub)
+        asButton(); setOnClickListener { onClick() }
+    }.let { t -> FrameLayout(context).apply { addView(t, FrameLayout.LayoutParams(dp(w), dp(h))) } }
+
+    override fun contentBottom() = scroll.contentBottom()
+
+    override fun onInsets(top: Int, bottom: Int) {
+        header.setTopInset(top)
+        scroll.setPadding(0, top + dp(HeaderOverlay.CONTENT_DP), 0, bottom + dp(8))
+    }
+
+    private companion object {
+        const val FEW_ALBUMS = 6
+        const val PLACE_DP = 128
+    }
+}
+
+/** Every album, largest first. */
+class AlbumsScreen(shell: AppShell, albums: List<Collections.Album>) : PageScreen(shell, shell.context.getString(R.string.albums)) {
+    init { body.addView(albumRows(shell, albums)) }
+}
+
+private fun albumRows(shell: AppShell, albums: List<Collections.Album>): View {
+    val c = shell.context
+    val perRow = (c.resources.configuration.screenWidthDp / 140).coerceIn(3, 8)
+    val side = (c.resources.displayMetrics.widthPixels - c.dp(24)) / perRow - c.dp(8)
+    fun count(n: Int) = c.resources.getQuantityString(R.plurals.photo_count, n, n)
+    return c.column {
+        setPadding(dp(12), 0, dp(12), 0)
+        albums.chunked(perRow).forEach { some ->
+            addView(LinearLayout(c).apply {
+                some.forEach { a ->
+                    addView(c.column {
+                        addView(ImageView(c).apply {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            setBackgroundColor(c.getColor(R.color.surface))
+                            clipRound(12)
+                            foreground = c.ripple(null, 12)
+                            shell.loader.into(this, a.ids[0], side)
+                        }, LinearLayout.LayoutParams(MATCH, side))
+                        addView(c.label(a.name, 14, bold = true).singleLine(), lp(WRAP, WRAP, top = 6))
+                        addView(c.secondary("%,d".format(a.ids.size)))
+                        contentDescription = c.getString(R.string.name_and_count, a.name, count(a.ids.size))
+                        asButton()
+                        setOnClickListener { shell.push(PhotoListScreen(shell, a.name, count(a.ids.size), a.ids)) }
+                    }, lp(0, WRAP, 1f, start = 4, end = 4))
+                }
+                repeat(perRow - some.size) { addView(View(c), lp(0, 1, 1f, start = 4, end = 4)) }
+            }, lp(MATCH, WRAP, bottom = 16))
+        }
+    }
+}

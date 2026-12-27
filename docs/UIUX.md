@@ -1,11 +1,11 @@
 # UI/UX (short; full spec in handoff.md)
 - Photos are the only colour. Edge-to-edge, square tiles, 1.5 dp gaps, newest at bottom, filled from the bottom.
 - Header = gradient overlay (title left, buttons right). No solid bar. Dark over photos; background colour on plain screens (D-26).
-- Dock: floating, Library/People/Places + Search, ≤360 dp wide, centred. Look: Solid or Glass; glass has no base while nothing is behind it (D-36).
+- Dock: floating, Library/Collections/People + Search, ≤360 dp wide, centred. Look: Solid or Glass; glass (default) shows only a hairline while nothing is behind it (D-43).
 - Colours: bg #FFF/#000, surface #F2F2F2/#161616, text #111/#F2F2F2, secondary #5E5E5E/#A0A0A0, delete #B3261E/#FF6B5E. Viewer always black.
 - Motion: interruptible springs (damping 1.0, stiffness ~320), rubber-band edges, predictive back.
 - People: bubbles ↔ grid switch; person page chips All/Solo/+1/+2/Group; relation shown under name (F1).
-- Places: map top third, floating selected card, 3-col place groups, no "See all".
+- Collections: memories, places row, types, albums, trash. Places page opens from it: map top third, floating selected card, 3-col place groups, no "See all".
 - Viewer: tap toggles chrome, swipe down closes, up = details, double-tap zoom.
 - Icon: simple, no animated splash.
 - Every screen: 48 dp targets, labels, large text, tablet check.

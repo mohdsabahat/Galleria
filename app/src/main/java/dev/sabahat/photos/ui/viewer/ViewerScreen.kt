@@ -1,8 +1,9 @@
 package dev.sabahat.photos.ui.viewer
 
 import android.animation.ValueAnimator
-import android.content.ContentUris
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -10,7 +11,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
-import android.provider.MediaStore
+import android.util.Size
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -18,6 +19,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.doOnPreDraw
 import androidx.dynamicanimation.animation.DynamicAnimation
@@ -32,6 +34,8 @@ import dev.sabahat.photos.R
 import androidx.print.PrintHelper
 import dev.sabahat.photos.data.PhotoDetails
 import dev.sabahat.photos.data.PhotoFiles
+import dev.sabahat.photos.data.PrivacyCheck
+import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.data.photoUri
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.grid.HeaderOverlay
@@ -43,6 +47,7 @@ import kotlin.math.sqrt
 /**
  * Photo viewer, always black. Works: swiping, zoom, the thumbnail strip, tap to hide the controls, swipe up for
  * details, swipe down to close. It grows out of the tapped tile and shrinks back into it ([tiles]).
+ * Videos play in place. For photos in the trash ([inTrash]) the actions are restore and delete forever.
  * Design only: exact copies.
  */
 class ViewerScreen(
@@ -50,9 +55,12 @@ class ViewerScreen(
     private val all: LongArray,
     private var index: Int,
     private val tiles: TileSource? = null,
+    private val inTrash: Boolean = false,
 ) : Screen(shell.context) {
     override val darkTop = true
     private var ids = all
+    private val gone = HashSet<Long>()           // left the trash while it was being looked through
+    private val video = VideoLayer(context) { shell.toast(R.string.cannot_play) }
     private val worker = Executors.newSingleThreadExecutor()
     private var closed = false
     private val pager: RecyclerView = object : RecyclerView(context) {
@@ -103,6 +111,10 @@ class ViewerScreen(
             overScrollMode = OVER_SCROLL_NEVER
             PagerSnapHelper().attachToRecyclerView(this)
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(rv: RecyclerView, state: Int) {
+                    if (state == RecyclerView.SCROLL_STATE_DRAGGING) video.show(null) // back when the page has settled
+                    if (state == RecyclerView.SCROLL_STATE_IDLE) showVideo()
+                }
                 override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                     if (dx == 0 || rv.scrollState == RecyclerView.SCROLL_STATE_IDLE || rv.width == 0) return
                     centred(rv)?.let { if (it != index) { setIndex(it); centreStrip() } }
@@ -125,6 +137,7 @@ class ViewerScreen(
             })
         }
         addView(pager, LayoutParams(MATCH, MATCH))
+        addView(video, LayoutParams(MATCH, MATCH))
         addView(hero, LayoutParams(MATCH, MATCH))
         hero.visibility = View.GONE
 
@@ -141,6 +154,7 @@ class ViewerScreen(
         header.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xE6000000.toInt(), 0xCC000000.toInt(), 0),
         ) // darker than over the grid: the date must stay readable on any photo
+        bottomBar.addView(video.bar, bottomBar.lp(MATCH, WRAP))
         bottomBar.addView(FrameLayout(context).apply {
             addView(strip, LayoutParams(MATCH, MATCH))
             addView(View(context).apply { background = context.rounded(0, 2, Color.WHITE) }, LayoutParams(thumb, MATCH, Gravity.CENTER)) // current photo
@@ -149,7 +163,11 @@ class ViewerScreen(
         val fav = action(R.drawable.ic_heart, context.getString(R.string.favourite)) { toggleFavourite() }
         heart = fav.getChildAt(0) as ImageView
         bottomBar.addView(context.row {
-            listOf(
+            if (inTrash) listOf(
+                action(R.drawable.ic_restore, context.getString(R.string.restore_photos)) { shell.restore(listOf(ids[index])) },
+                action(R.drawable.ic_delete, context.getString(R.string.delete_forever), 0xFFFF6B5E.toInt()) { ids[index].let { id -> shell.deleteForever(listOf(id)) { gone += id } } },
+            ).forEach { addView(it, lp(0, WRAP, 1f)) }
+            else listOf(
                 action(R.drawable.ic_share, context.getString(R.string.share)) { shell.actions.send(Intent.ACTION_SEND, ids[index], R.string.share) },
                 fav,
                 action(R.drawable.ic_edit, context.getString(R.string.edit_in)) { shell.actions.send(Intent.ACTION_EDIT, ids[index], R.string.edit_in) },
@@ -160,6 +178,7 @@ class ViewerScreen(
         addView(bottomBar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         addView(header, LayoutParams(MATCH, WRAP))
         addView(copies, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        if (inTrash) copies.visibility = View.GONE
 
         pager.scrollToPosition(index)
         setIndex(index)
@@ -218,7 +237,7 @@ class ViewerScreen(
         hero.progress = p
         backdrop.alpha = (p * 255).toInt()
         pager.alpha = 0f
-        if (chrome) listOf(header, bottomBar, copies).forEach { it.alpha = p }
+        if (chrome) listOf(header, bottomBar, copies, video).forEach { it.alpha = p }
     }
 
     private fun land(target: Float) {
@@ -247,6 +266,7 @@ class ViewerScreen(
         index = i
         val id = ids[i]
         showFavourite(id in shell.favourites)
+        if (pager.scrollState == RecyclerView.SCROLL_STATE_IDLE) showVideo()
         background {
             if (ids[index] != id) return@background // already swiped on
             val d = PhotoDetails.load(context.contentResolver, id)
@@ -278,9 +298,10 @@ class ViewerScreen(
     override fun onTrashChanged(restored: Long?) {
         if (closed) return
         val now = ids.getOrNull(index)
-        ids = all.filterNot(shell::isTrashed).toLongArray()
+        if (inTrash) restored?.let { gone += it }
+        ids = all.filterNot { if (inTrash) it in gone else shell.isTrashed(it) }.toLongArray()
         if (ids.isEmpty()) { shell.pop(); return }
-        val target = ids.indexOfFirst { it == (restored ?: now) }
+        val target = ids.indexOfFirst { it == (restored?.takeUnless { inTrash } ?: now) }
         index = if (target >= 0) target else index.coerceAtMost(ids.size - 1)
         pager.adapter?.notifyDataSetChanged()
         strip.adapter?.notifyDataSetChanged()
@@ -297,8 +318,72 @@ class ViewerScreen(
         PrintHelper(context).apply { scaleMode = PrintHelper.SCALE_MODE_FIT }.printBitmap(details?.name ?: "", photoUri(ids[index]))
     } catch (_: Exception) { shell.toast(R.string.no_app) }
 
-    private fun removeLocation() {
+    /** Colours the button when something serious is in the file. Only with the location right already given. */
+    private fun markPrivacy(button: LinearLayout) {
         val id = ids[index]
+        val name = details?.name ?: ""
+        val app = context.applicationContext
+        if (app.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        background {
+            val n = PrivacyCheck.run(app.contentResolver, id, name).orEmpty().count { it.kind.serious }
+            if (n > 0) post {
+                val warn = context.getColor(R.color.delete)
+                (button.getChildAt(0) as ImageView).imageTintList = ColorStateList.valueOf(warn)
+                (button.getChildAt(1) as TextView).apply { text = resources.getQuantityString(R.plurals.privacy_warnings, n, n); setTextColor(warn); button.contentDescription = text }
+            }
+        }
+    }
+
+    /** What the file gives away, the serious things first. */
+    private fun privacyCheck() = shell.actions.withLocationPermission {
+        val id = ids[index]
+        val name = details?.name ?: ""
+        shell.push(Sheet(shell, context.getString(R.string.privacy_check)) { _ ->
+            val list = context.column { addView(context.secondary(context.getString(R.string.checking), 15)) }
+            addView(list, lp(MATCH, WRAP, start = 20, end = 20))
+            background {
+                val issues = PrivacyCheck.run(context.contentResolver, id, name)
+                post { list.removeAllViews(); fillPrivacy(list, issues, id) }
+            }
+        })
+    }
+
+    private fun fillPrivacy(list: LinearLayout, issues: List<PrivacyCheck.Issue>?, id: Long) = list.run {
+        val serious = issues.orEmpty().count { it.kind.serious }
+        addView(context.label(when {
+            issues == null -> context.getString(R.string.privacy_failed)
+            serious > 0 -> resources.getQuantityString(R.plurals.privacy_serious, serious, serious)
+            issues.isNotEmpty() -> context.getString(R.string.privacy_minor)
+            else -> context.getString(R.string.privacy_clean)
+        }, 15, context.getColor(if (serious > 0) R.color.delete else R.color.text), bold = true), lp(MATCH, WRAP, bottom = 4))
+        issues.orEmpty().forEach { issue ->
+            val (icon, title, why) = when (issue.kind) {
+                PrivacyCheck.Kind.LOCATION -> Triple(R.drawable.ic_places, R.string.p_location, R.string.p_location_why)
+                PrivacyCheck.Kind.OWNER -> Triple(R.drawable.ic_people, R.string.p_owner, R.string.p_owner_why)
+                PrivacyCheck.Kind.SERIAL -> Triple(R.drawable.ic_device, R.string.p_serial, R.string.p_serial_why)
+                PrivacyCheck.Kind.HIDDEN_VIDEO -> Triple(R.drawable.ic_video, R.string.p_video, R.string.p_video_why)
+                PrivacyCheck.Kind.THUMBNAIL -> Triple(R.drawable.ic_library, R.string.p_thumbnail, R.string.p_thumbnail_why)
+                PrivacyCheck.Kind.TIME -> Triple(R.drawable.ic_calendar, R.string.p_time, R.string.p_time_why)
+                PrivacyCheck.Kind.DEVICE -> Triple(R.drawable.ic_device, R.string.p_device, R.string.p_device_why)
+                PrivacyCheck.Kind.SOFTWARE -> Triple(R.drawable.ic_edit, R.string.p_software, R.string.p_software_why)
+                PrivacyCheck.Kind.NOTES -> Triple(R.drawable.ic_type, R.string.p_notes, R.string.p_notes_why)
+                PrivacyCheck.Kind.FILE_NAME -> Triple(R.drawable.ic_info, R.string.p_name, R.string.p_name_why)
+            }
+            addView(context.row {
+                gravity = Gravity.TOP
+                addView(context.icon(icon, context.getColor(if (issue.kind.serious) R.color.delete else R.color.text_secondary)), lp(24, 24, end = 16))
+                addView(context.column {
+                    addView(context.label(context.getString(title), 15, bold = true))
+                    addView(context.label(issue.detail, 14).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    addView(context.secondary(context.getString(why)))
+                    if (issue.kind == PrivacyCheck.Kind.LOCATION && id !in Videos && !inTrash) addView(context.button(context.getString(R.string.remove_location), primary = false) { shell.pop(); removeLocation(id) }, lp(WRAP, WRAP, top = 8))
+                }, lp(0, WRAP, 1f))
+            }, lp(MATCH, WRAP, top = 14))
+        }
+        addView(context.secondary(context.getString(R.string.privacy_limits), 12), lp(MATCH, WRAP, top = 18))
+    }
+
+    private fun removeLocation(id: Long) {
         val app = context.applicationContext
         shell.actions.withLocationPermission {
             background {
@@ -351,10 +436,13 @@ class ViewerScreen(
         }.start()
     })
 
+    private fun showVideo() = video.show(ids.getOrNull(index)?.takeIf { it in Videos })
+
     private fun toggleChrome() {
         if (spring?.isRunning == true) return
         chrome = !chrome
-        listOf(header, bottomBar, copies).forEach { v ->
+        video.setChrome(chrome)
+        listOfNotNull(header, bottomBar, copies.takeUnless { inTrash }).forEach { v ->
             v.animate().cancel()
             if (chrome) v.visibility = View.VISIBLE
             v.animate().alpha(if (chrome) 1f else 0f).setDuration(150).withEndAction { if (!chrome) v.visibility = View.INVISIBLE }.start()
@@ -374,14 +462,19 @@ class ViewerScreen(
             line(context.getString(R.string.folder), d.folder)
             line(context.getString(R.string.place), context.getString(R.string.comes_with_places))
             line(context.getString(R.string.people), context.getString(R.string.comes_with_people))
+            if (inTrash) return@Sheet
             addView(View(context).apply { setBackgroundColor(context.getColor(R.color.dock_outline)) }, lp(MATCH, 1, top = 16, bottom = 4))
             addView(context.row {
                 gravity = Gravity.TOP
                 listOf(
                     Triple(R.drawable.ic_wallpaper, R.string.wallpaper, ::wallpaper), Triple(R.drawable.ic_print, R.string.print, ::print),
-                    Triple(R.drawable.ic_location_off, R.string.remove_location, ::removeLocation),
+                    Triple(R.drawable.ic_shield, R.string.privacy_check) { shell.pop(); privacyCheck() },
                     Triple(R.drawable.ic_pin, R.string.pin_an_app) { shell.pop(); pickApps() },
-                ).forEach { (icon, name, run) -> addView(context.iconAction(icon, context.getString(name)) { run() }, lp(0, WRAP, 1f)) }
+                ).forEach { (icon, name, run) ->
+                    val button = context.iconAction(icon, context.getString(name)) { run() }
+                    if (icon == R.drawable.ic_shield) markPrivacy(button)
+                    addView(button, lp(0, WRAP, 1f))
+                }
             }, lp(MATCH, WRAP, start = 8, end = 8))
             val apps = pinned().mapNotNull(shell.actions::app)
             if (apps.isNotEmpty()) addView(context.row {
@@ -404,6 +497,8 @@ class ViewerScreen(
 
     override fun onRemoved() {
         closed = true
+        video.stop()
+        video.visibility = View.GONE
         pager.stopScroll()
         strip.stopScroll()
         worker.shutdownNow()
@@ -436,16 +531,17 @@ class ViewerScreen(
                 post { if (image.tag == id) image.sharpen(bmp) }
             }
             load(sharp = false)
-            image.onZoomStart = { load(sharp = true) }
+            image.onZoomStart = { if (id !in Videos) load(sharp = true) }
         }
         override fun onViewRecycled(h: Holder) { h.image.tag = null; h.image.setImageDrawable(null) }
     }
 
     /** The photo at screen size, or [sharp]: for zooming, as large as 12 megapixels. */
     private fun decode(id: Long, sharp: Boolean): Bitmap? = try {
-        val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+        val uri = photoUri(id)
         val m = resources.displayMetrics
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { dec, info, _ ->
+        if (id in Videos) context.contentResolver.loadThumbnail(uri, Size(m.widthPixels, m.widthPixels), null)
+        else ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { dec, info, _ ->
             val f = if (sharp) sqrt(info.size.width.toFloat() * info.size.height / 12_000_000f)
             else max(info.size.width / m.widthPixels.toFloat(), info.size.height / m.heightPixels.toFloat())
             if (f > 1f) dec.setTargetSize((info.size.width / f).toInt().coerceAtLeast(1), (info.size.height / f).toInt().coerceAtLeast(1))

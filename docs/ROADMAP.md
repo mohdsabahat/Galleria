@@ -22,7 +22,8 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 
 ## Dock and tabs
 - ☑ Glass dock look and decorated People bubbles (D-36, D-37). Approved, merged
-- ⏸ **Proposed, not approved:** Collections tab instead of Places: Memories, a Places row (See all opens today's Places page with its map), types, albums, Trash. Dock stays at Library / People / Collections + Search
+- ☑ Collections tab, dock hairline, trash preview and selecting, bubbles by relation, privacy check, video playback (D-41 to D-46). Approved, merged
+- ☐ Videos in the library grid
 
 ## M3 Indexing & Places
 - ☐ M3.1 Background, pausable indexer
