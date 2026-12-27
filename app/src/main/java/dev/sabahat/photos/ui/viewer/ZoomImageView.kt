@@ -25,6 +25,8 @@ import kotlin.math.min
 class ZoomImageView(context: Context) : ImageView(context) {
     /** Called once when zooming starts: time to load a sharper version. */
     var onZoomStart: () -> Unit = {}
+    /** Zoom and offset changed: a video on top moves along. */
+    var onMoved: (zoom: Float, cx: Float, cy: Float) -> Unit = { _, _, _ -> }
     var zoom = 1f
         private set
     val isZoomed get() = zoom > 1.01f
@@ -117,6 +119,7 @@ class ZoomImageView(context: Context) : ImageView(context) {
         m.setScale(s, s)
         m.postTranslate(width / 2f + cx - d.intrinsicWidth * s / 2, height / 2f + cy - d.intrinsicHeight * s / 2)
         imageMatrix = m
+        onMoved(zoom, cx, cy)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); reset() }

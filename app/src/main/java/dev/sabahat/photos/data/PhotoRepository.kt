@@ -1,11 +1,12 @@
 package dev.sabahat.photos.data
 
 import android.content.ContentResolver
+import android.net.Uri
 import android.provider.MediaStore
 import java.time.Instant
 import java.time.ZoneId
 
-/** Photos oldest first (newest last = bottom of the grid). [months] is year*12+month0 per photo. */
+/** Photos and videos ([Videos] knows which) oldest first (newest last = bottom of the grid). [months] is year*12+month0 per photo. */
 class Photos(val ids: LongArray, val months: IntArray) {
     val size get() = ids.size
 
@@ -25,26 +26,11 @@ class PhotoRepository(private val cr: ContentResolver) {
 
     /** Null when MediaStore could not be read. */
     fun load(): Photos? {
-        val m = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val rows = ArrayList<LongArray>(8192) // [time ms, id]
-        val cursor = cr.query(
-            m,
-            arrayOf(
-                MediaStore.Images.Media._ID,
-                MediaStore.Images.Media.DATE_TAKEN,
-                MediaStore.Images.Media.DATE_ADDED,
-            ),
-            null,
-            null,
-            null,
-        ) ?: return null
-        cursor.use { c ->
-            while (c.moveToNext()) {
-                val taken = c.getLong(1)
-                val time = if (taken > 0) taken else c.getLong(2) * 1000
-                rows.add(longArrayOf(time, c.getLong(0)))
-            }
-        }
+        if (!read(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, rows)) return null
+        val photos = rows.size
+        read(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, rows) // nothing without the permission
+        Videos.add(rows.subList(photos, rows.size).map { it[1] })
         rows.sortWith(compareBy<LongArray> { it[0] }.thenBy { it[1] })
         val zone = ZoneId.systemDefault()
         var lastDay = Long.MIN_VALUE
@@ -62,5 +48,17 @@ class PhotoRepository(private val cr: ContentResolver) {
             months[i] = lastKey
         }
         return Photos(ids, months)
+    }
+
+    private fun read(from: Uri, rows: ArrayList<LongArray>): Boolean {
+        val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED)
+        val cursor = cr.query(from, columns, null, null, null) ?: return false
+        cursor.use { c ->
+            while (c.moveToNext()) {
+                val taken = c.getLong(1)
+                rows.add(longArrayOf(if (taken > 0) taken else c.getLong(2) * 1000, c.getLong(0)))
+            }
+        }
+        return true
     }
 }

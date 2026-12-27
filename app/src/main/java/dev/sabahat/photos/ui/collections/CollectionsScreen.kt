@@ -48,7 +48,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     override fun onPhotos(photos: Photos, visible: Boolean) = load()
     override fun onShown() { if (data != null && favourites().size != shownFavourites) fill() }
 
-    private fun favourites() = data?.let { d -> shell.favourites.newestFirst().filter { it in d.images }.toLongArray() } ?: LongArray(0)
+    private fun favourites() = data?.let { d -> shell.favourites.newestFirst().filter { it in d.all }.toLongArray() } ?: LongArray(0)
 
     private fun fill() {
         val d = data ?: return

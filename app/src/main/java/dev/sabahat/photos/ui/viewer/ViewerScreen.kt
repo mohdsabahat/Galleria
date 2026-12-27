@@ -15,8 +15,11 @@ import android.util.Size
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -32,6 +35,8 @@ import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
 import androidx.print.PrintHelper
+import dev.sabahat.photos.data.AppFolder
+import dev.sabahat.photos.data.CleanCopy
 import dev.sabahat.photos.data.PhotoDetails
 import dev.sabahat.photos.data.PhotoFiles
 import dev.sabahat.photos.data.PrivacyCheck
@@ -46,7 +51,7 @@ import kotlin.math.sqrt
 
 /**
  * Photo viewer, always black. Works: swiping, zoom, the thumbnail strip, tap to hide the controls, swipe up for
- * details, swipe down to close. It grows out of the tapped tile and shrinks back into it ([tiles]).
+ * details, drag down to close: the photo follows the finger. It grows out of the tapped tile and shrinks back into it ([tiles]).
  * Videos play in place. For photos in the trash ([inTrash]) the actions are restore and delete forever.
  * Design only: exact copies.
  */
@@ -60,13 +65,16 @@ class ViewerScreen(
     override val darkTop = true
     private var ids = all
     private val gone = HashSet<Long>()           // left the trash while it was being looked through
-    private val video = VideoLayer(context) { shell.toast(R.string.cannot_play) }
+    private val video = VideoLayer(context, ::onVideoPlaying) { shell.toast(R.string.cannot_play) }
     private val worker = Executors.newSingleThreadExecutor()
     private var closed = false
     private val pager: RecyclerView = object : RecyclerView(context) {
         // Before anything else: a zoomed photo keeps its touches from the RecyclerView, but not from the gestures.
         override fun dispatchTouchEvent(e: MotionEvent): Boolean {
             fingers = if (e.actionMasked == MotionEvent.ACTION_DOWN) 1 else max(fingers, e.pointerCount)
+            if (dragToClose(e)) {
+                if (e.actionMasked != MotionEvent.ACTION_CANCEL) return true
+            }
             gestures.onTouchEvent(e)
             return super.dispatchTouchEvent(e)
         }
@@ -80,6 +88,7 @@ class ViewerScreen(
     private val heart: ImageView
     private val thumb = dp(46)
 
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var fingers = 0 // most fingers down at once in this gesture
 
     private val backdrop = ColorDrawable(Color.BLACK)
@@ -94,10 +103,111 @@ class ViewerScreen(
         override fun onDoubleTap(e: MotionEvent): Boolean { current()?.toggleZoom(e.x, e.y); return true }
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
             if (fingers > 1 || current()?.isZoomed == true || abs(vy) < 1.5f * abs(vx) || abs(vy) < dp(400)) return false
-            if (vy > 0) shell.pop() else showDetails()
+            if (vy < 0) showDetails()
             return true
         }
     })
+
+    // --- drag down to close
+    private var downX = 0f
+    private var downY = 0f
+    private var pull = 0f                        // px dragged down; 0 = at rest
+    private var pullX = 0f
+    private var pulling = false
+    private var mayPull = false
+    private var pullTracker: VelocityTracker? = null
+    private var pullBack: SpringAnimation? = null
+    private var lastFrame: Bitmap? = null        // of a video, kept for the way back into the tile
+
+    /**
+     * True while the drag belongs to closing; the pager and the photo then get nothing. Measured on the screen: the
+     * pager itself moves with the finger.
+     */
+    private fun dragToClose(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = e.rawX; downY = e.rawY
+                pulling = false
+                mayPull = current()?.isZoomed != true && pager.scrollState == RecyclerView.SCROLL_STATE_IDLE && spring?.isRunning != true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> if (!pulling) mayPull = false // a pinch
+            MotionEvent.ACTION_MOVE -> {
+                val dx = e.rawX - downX
+                val dy = e.rawY - downY
+                if (!pulling && mayPull && max(abs(dx), abs(dy)) > slop) {
+                    if (dy > 1.2f * abs(dx)) startPull(e) else mayPull = false
+                }
+                if (pulling) { MotionEvent.obtain(e).run { setLocation(e.rawX, e.rawY); pullTracker?.addMovement(this); recycle() }; showPull(max(0f, e.rawY - downY), e.rawX - downX) }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (pulling) {
+                pulling = false
+                pullTracker?.computeCurrentVelocity(1000)
+                val v = pullTracker?.yVelocity ?: 0f
+                pullTracker?.recycle(); pullTracker = null
+                val close = e.actionMasked == MotionEvent.ACTION_UP && v > -dp(200) && (pull > dp(110) || v > dp(600))
+                if (close) shell.pop() else springBack(v)
+                return true
+            }
+        }
+        return pulling
+    }
+
+    private fun startPull(e: MotionEvent) {
+        pulling = true
+        pullBack?.cancel()
+        downX = e.rawX; downY = e.rawY // from here on, so the photo does not jump by the slop
+        pullTracker = VelocityTracker.obtain()
+        MotionEvent.obtain(e).run { // whoever had the touch lets go: no tap, no zoom, no page turn
+            action = MotionEvent.ACTION_CANCEL
+            gestures.onTouchEvent(this)
+            for (i in 0 until pager.childCount) pager.getChildAt(i).dispatchTouchEvent(this)
+            pager.onTouchEvent(this)
+            recycle()
+        }
+    }
+
+    private fun pullScale() = 1f - 0.4f * (pull / height).coerceIn(0f, 1f)
+
+    /** How much of the black and of the controls is left. */
+    private fun pullShade() = 1f - (pull / (height * 0.45f)).coerceIn(0f, 1f)
+
+    private fun showPull(y: Float, x: Float) {
+        pull = y; pullX = x
+        for (v in listOf(pager, video)) {
+            v.pivotX = width / 2f; v.pivotY = height / 2f
+            v.scaleX = pullScale(); v.scaleY = pullScale()
+            v.translationX = pullX; v.translationY = pull
+        }
+        backdrop.alpha = (pullShade() * 255).toInt()
+        if (chrome) listOf(header, bottomBar, copies).forEach { it.alpha = (1f - pull / dp(80)).coerceIn(0f, 1f) }
+    }
+
+    private fun springBack(velocity: Float) {
+        val fromX = pullX
+        val from = pull.coerceAtLeast(1f)
+        pullBack = SpringAnimation(FloatValueHolder(pull)).apply {
+            spring = SpringForce(0f).setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY).setStiffness(STIFFNESS)
+            setStartVelocity(velocity)
+            setMinimumVisibleChange(0.5f)
+            addUpdateListener { _, v, _ -> showPull(v.coerceAtLeast(0f), fromX * (v / from).coerceIn(0f, 1f)) }
+            start()
+        }
+    }
+
+    // --- a playing video gets the whole screen
+    private val autoHide = Runnable { if (chrome && video.isPlaying && !video.seeking && !pulling) toggleChrome() }
+
+    private fun onVideoPlaying(playing: Boolean) {
+        removeCallbacks(autoHide)
+        if (closed) return
+        if (playing) hideSoon(FIRST_HIDE_MS) else if (!chrome) toggleChrome()
+    }
+
+    private fun hideSoon(ms: Long) {
+        removeCallbacks(autoHide)
+        val reading = context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
+        if (!reading) postDelayed(autoHide, ms) // a screen reader needs the controls to stay
+    }
 
     private fun current(): ZoomImageView? = pager.findViewHolderForAdapterPosition(index)?.itemView as? ZoomImageView
 
@@ -203,8 +313,19 @@ class ViewerScreen(
 
     override fun animateOut(done: () -> Unit): Boolean {
         if (current()?.isZoomed == true || !ValueAnimator.areAnimatorsEnabled()) return false
-        val tile = tiles?.tile(ids[index])?.takeIf { it.isShown && onScreen(it) } ?: return false
-        val bmp = (current()?.drawable as? BitmapDrawable)?.bitmap ?: shell.loader.cachedAnySize(ids[index]) ?: return false
+        val tile = tiles?.reveal(ids[index])?.takeIf { it.isShown && onScreen(it) }
+        if (tile == null) {
+            if (pull == 0f) return false
+            // No tile to go back to: carry on the way the finger was going.
+            backdrop.alpha = 0
+            pager.animate().translationY(height.toFloat()).alpha(0f).setDuration(200).withEndAction(done).start()
+            return true
+        }
+        val bmp = lastFrame ?: (current()?.drawable as? BitmapDrawable)?.bitmap ?: shell.loader.cachedAnySize(ids[index]) ?: return false
+        pullBack?.cancel()
+        hero.setOpen(pullScale(), pullX, pull)
+        openShade = if (pull > 0f) pullShade() else 1f
+        openChrome = if (chrome) header.alpha else 0f
         afterClose = done
         fly(bmp, tile, 0f)
         return true
@@ -232,12 +353,16 @@ class ViewerScreen(
         }
     }
 
+    private var openShade = 1f                   // black and controls at the open end of the way
+    private var openChrome = 1f
+
     private fun showProgress(p: Float) {
         progress = p
         hero.progress = p
-        backdrop.alpha = (p * 255).toInt()
+        backdrop.alpha = (p * openShade * 255).toInt()
         pager.alpha = 0f
-        if (chrome) listOf(header, bottomBar, copies, video).forEach { it.alpha = p }
+        if (chrome) listOf(header, bottomBar, copies).forEach { it.alpha = p * openChrome }
+        video.alpha = p
     }
 
     private fun land(target: Float) {
@@ -380,7 +505,32 @@ class ViewerScreen(
                 }, lp(0, WRAP, 1f))
             }, lp(MATCH, WRAP, top = 14))
         }
+        if (!issues.isNullOrEmpty() && !inTrash) {
+            addView(context.sectionTitle(context.getString(R.string.clean_title)), lp(MATCH, WRAP, top = 20))
+            addView(context.secondary(context.getString(R.string.clean_about)), lp(MATCH, WRAP, top = 2))
+            addView(context.row {
+                addView(context.button(context.getString(R.string.save_clean), primary = false) { cleanCopy(id, share = false) }, lp(0, WRAP, 1f, end = 6))
+                addView(context.button(context.getString(R.string.share_clean)) { cleanCopy(id, share = true) }, lp(0, WRAP, 1f, start = 6))
+            }, lp(MATCH, WRAP, top = 10))
+        }
         addView(context.secondary(context.getString(R.string.privacy_limits), 12), lp(MATCH, WRAP, top = 18))
+    }
+
+    private fun cleanCopy(id: Long, share: Boolean) {
+        shell.pop()
+        shell.toast(R.string.making_copy)
+        val app = context.applicationContext
+        Thread { // its own: a long video must not hold up the viewer, or be cut off when it closes
+            val copy = CleanCopy.make(app, id)
+            val saved = copy != null && !share && AppFolder.save(app, copy.file, copy.mime) != null
+            shell.post {
+                when {
+                    copy != null && share -> shell.actions.shareFile(copy.file, copy.mime, R.string.share_clean)
+                    saved -> shell.toast(app.getString(R.string.saved_to, AppFolder.path(app)))
+                    else -> shell.toast(R.string.copy_failed)
+                }
+            }
+        }.start()
     }
 
     private fun removeLocation(id: Long) {
@@ -442,6 +592,9 @@ class ViewerScreen(
         if (spring?.isRunning == true) return
         chrome = !chrome
         video.setChrome(chrome)
+        shell.setImmersive(!chrome)
+        removeCallbacks(autoHide)
+        if (chrome && video.isPlaying) hideSoon(NEXT_HIDE_MS)
         listOfNotNull(header, bottomBar, copies.takeUnless { inTrash }).forEach { v ->
             v.animate().cancel()
             if (chrome) v.visibility = View.VISIBLE
@@ -466,8 +619,9 @@ class ViewerScreen(
             addView(View(context).apply { setBackgroundColor(context.getColor(R.color.dock_outline)) }, lp(MATCH, 1, top = 16, bottom = 4))
             addView(context.row {
                 gravity = Gravity.TOP
-                listOf(
-                    Triple(R.drawable.ic_wallpaper, R.string.wallpaper, ::wallpaper), Triple(R.drawable.ic_print, R.string.print, ::print),
+                listOfNotNull(
+                    Triple(R.drawable.ic_wallpaper, R.string.wallpaper, ::wallpaper).takeIf { ids[index] !in Videos },
+                    Triple(R.drawable.ic_print, R.string.print, ::print).takeIf { ids[index] !in Videos },
                     Triple(R.drawable.ic_shield, R.string.privacy_check) { shell.pop(); privacyCheck() },
                     Triple(R.drawable.ic_pin, R.string.pin_an_app) { shell.pop(); pickApps() },
                 ).forEach { (icon, name, run) ->
@@ -497,6 +651,9 @@ class ViewerScreen(
 
     override fun onRemoved() {
         closed = true
+        removeCallbacks(autoHide)
+        shell.setImmersive(false)
+        lastFrame = video.frame()
         video.stop()
         video.visibility = View.GONE
         pager.stopScroll()
@@ -525,6 +682,7 @@ class ViewerScreen(
             h.image.tag = id
             val image = h.image as ZoomImageView
             image.show(shell.loader.cachedAnySize(id))
+            image.onMoved = { z, x, y -> if (image.tag == ids.getOrNull(index)) video.follow(z, x, y) }
             fun load(sharp: Boolean) = background {
                 if (image.tag != id) return@background
                 val bmp = decode(id, sharp) ?: return@background
@@ -565,9 +723,14 @@ class ViewerScreen(
 /** Finds the grid tile the viewer can grow out of. */
 fun interface TileSource {
     fun tile(id: Long): View?
+
+    /** The same, but scrolls to the photo first when it is not on screen. */
+    fun reveal(id: Long): View? = tile(id)
 }
 
 private const val STIFFNESS = 380f
+private const val FIRST_HIDE_MS = 1500L
+private const val NEXT_HIDE_MS = 2500L
 private const val PREF_PINNED = "pinned_apps"
 private const val MAX_PINNED = 4
 

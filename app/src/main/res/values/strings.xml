@@ -144,6 +144,14 @@
     <string name="position">Position in the video</string>
     <string name="cannot_play">This video cannot be played</string>
     <string name="video_number">Video %1$d</string>
+    <string name="video_in_month">Video, %1$s</string>
+    <string name="clean_title">Copy without these details</string>
+    <string name="clean_about">Same picture, nothing hidden in it. Your original stays as it is.</string>
+    <string name="share_clean">Share copy</string>
+    <string name="save_clean">Save copy</string>
+    <string name="making_copy">Making a clean copy…</string>
+    <string name="copy_failed">A clean copy could not be made</string>
+    <string name="saved_to">Saved to %1$s</string>
     <string name="privacy_check">Privacy check</string>
     <string name="checking">Checking…</string>
     <string name="privacy_failed">This file could not be checked</string>

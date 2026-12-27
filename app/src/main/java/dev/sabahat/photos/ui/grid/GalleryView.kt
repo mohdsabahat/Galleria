@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.Photos
+import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.ui.AppShell
 import dev.sabahat.photos.ui.PinchDetector
 import dev.sabahat.photos.ui.Screen
@@ -157,7 +158,7 @@ class GalleryView(
         setBackgroundColor(context.getColor(R.color.background))
         header.setSubtitle(" ") // keeps its line from the start: the month arrives during a layout pass
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
-        adapter.describe = { context.getString(R.string.photo_in_month, monthLabel(it)) }
+        adapter.describe = { context.getString(if (photos.ids[it] in Videos) R.string.video_in_month else R.string.photo_in_month, monthLabel(it)) }
         adapter.tileHeight = (resources.displayMetrics.widthPixels - (span - 1) * gap) / span
         adapter.setSpan(span)
         rv.apply {

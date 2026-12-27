@@ -8,10 +8,11 @@ Single Gradle module `app` to start; split only when it hurts.
 - **ml/** LiteRT runners behind interfaces (`FaceDetector`, `FaceEmbedder`, `TextReader`, `Labeler`) so models are swappable.
 
 ## Screens
-`AppShell` holds four tabs side by side (Library, People, Places, Search), the dock, and a stack of pushed `Screen`s. `PageScreen` = scrolling settings-style page, `PhotoListScreen` = grid of some photos, `Sheet` = bottom sheet, `Kit.kt` = shared pieces. Insets come through `Screen.onInsets`.
+`AppShell` holds four tabs side by side (Library, Collections, People, Search), the dock, and a stack of pushed `Screen`s. `PageScreen` = scrolling settings-style page, `PhotoListScreen` = grid of some photos, `Sheet` = bottom sheet, `Kit.kt` = shared pieces. Insets come through `Screen.onInsets`.
 
 ## Rules
 - Photos identified by MediaStore ID in-app, by content fingerprint in backups.
+- Saved files: only through `AppFolder` (Pictures/<app name>, D-51). Files for other apps: `cacheDir/clean` through the FileProvider.
 - Thumbnails: `loadThumbnail` once, disk cache, decode off main thread, cancel off-screen.
 - Indexing: background WorkManager-style job, pausable, lower priority than scrolling.
 - Dependencies: minimal; each >200 KB needs approval (DECISIONS).
