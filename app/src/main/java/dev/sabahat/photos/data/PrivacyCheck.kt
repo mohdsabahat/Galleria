@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
+import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -31,13 +32,20 @@ object PrivacyCheck {
     } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
 
     private fun video(cr: ContentResolver, id: Long, add: (Kind, Array<out String?>) -> Unit) {
-        val r = MediaMetadataRetriever()
-        try {
-            cr.openFileDescriptor(MediaStore.setRequireOriginal(photoUri(id)), "r")!!.use { r.setDataSource(it.fileDescriptor) }
-            add(Kind.LOCATION, arrayOf(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)))
-            add(Kind.OWNER, arrayOf(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_AUTHOR), r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)))
-            add(Kind.TIME, arrayOf(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)?.takeUnless { it.startsWith("1904") }))
-        } finally { r.release() }
+        cr.openFileDescriptor(MediaStore.setRequireOriginal(photoUri(id)), "r")!!.use { fd ->
+            val tags = VideoTags.read(FileInputStream(fd.fileDescriptor).channel)
+            fun tag(vararg names: String) = tags.entries.firstOrNull { t -> names.any { t.key == it || t.key.endsWith(".$it") } }?.value
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(fd.fileDescriptor)
+                add(Kind.LOCATION, arrayOf(VideoTags.location(tags) ?: r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)))
+                add(Kind.OWNER, arrayOf(tag("©ART", "©aut", "author", "artist"), r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_AUTHOR), r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)))
+                add(Kind.TIME, arrayOf(tag("creationdate") ?: r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)?.takeUnless { it.startsWith("1904") }))
+            } finally { r.release() }
+            add(Kind.DEVICE, arrayOf(tag("©mak", "make", "manufacturer"), tag("©mod", "model")))
+            add(Kind.SOFTWARE, arrayOf(tag("©swr", "©too", "software")))
+            add(Kind.NOTES, arrayOf(tag("©nam", "title"), tag("©cmt", "©des", "comment", "description")))
+        }
     }
 
     private fun image(cr: ContentResolver, id: Long, add: (Kind, Array<out String?>) -> Unit) {

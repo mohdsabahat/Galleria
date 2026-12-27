@@ -12,8 +12,10 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.provider.MediaStore
 import android.util.SparseArray
+import androidx.core.content.FileProvider
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.photoUri
+import java.io.File
 
 /**
  * Everything that needs Android or another app: the system's delete and edit questions, sharing, editing.
@@ -64,7 +66,10 @@ class PhotoActions(private val activity: Activity, private val fail: (Int) -> Un
 
     // ---------------------------------------------------------------- other apps
 
-    /** An intent carrying the photo and the right to read it (and to change it, when editing). */
+    /**
+     * An intent carrying the photo and the right to read it. Not to change it, also when editing: Android refuses to
+     * pass on a right this app does not have, and editors save a copy anyway.
+     */
     private fun intent(action: String, id: Long) = Intent(action).apply {
         val uri = photoUri(id)
         val type = cr.getType(uri) ?: "image/*"
@@ -72,13 +77,23 @@ class PhotoActions(private val activity: Activity, private val fail: (Int) -> Un
         if (action == Intent.ACTION_ATTACH_DATA) putExtra("mimeType", type)
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (action == Intent.ACTION_EDIT) addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     }
 
     /** Let the owner choose an app for [action]. */
     fun send(action: String, id: Long, title: Int) = start(Intent.createChooser(intent(action, id), activity.getString(title)))
 
     private fun start(i: Intent) = try { activity.startActivity(i) } catch (_: Exception) { fail(R.string.no_app) }
+
+    /** Share a file this app made itself. */
+    fun shareFile(file: File, mime: String, title: Int) {
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
+        start(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(null, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }, activity.getString(title)))
+    }
 
     class App(val key: String, val name: String, val icon: Drawable)
 

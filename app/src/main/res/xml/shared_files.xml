@@ -1,0 +1,4 @@
+<!-- Only clean copies are handed to other apps this way. -->
+<paths>
+    <cache-path name="clean" path="clean/" />
+</paths>

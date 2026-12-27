@@ -51,7 +51,7 @@ class AppShell(
     val samples by lazy { Samples(initialPhotos) } // made-up data: stays as it was at launch
 
     val favourites = Favourites(context)
-    val actions = PhotoActions(activity, ::toast)
+    val actions = PhotoActions(activity) { toast(it) }
     private val trashed = HashSet<Long>()               // by this app since launch; lists already open leave them out
     private var snack: View? = null
 
@@ -89,7 +89,7 @@ class AppShell(
         showDockGlass(prefs.getBoolean(PREF_DOCK_GLASS, true))
         page(0)
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val bars = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) // nothing moves when they hide
             insetTop = bars.top
             insetBottom = bars.bottom
             insetIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
@@ -331,7 +331,8 @@ class AppShell(
     /** Everything that is only a design so far ends here. */
     fun notBuilt() = toast(R.string.not_built)
 
-    fun toast(res: Int) = Toast.makeText(context, res, Toast.LENGTH_SHORT).show()
+    fun toast(res: Int) = toast(context.getString(res))
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
     fun setDockStyleB(b: Boolean) {
         prefs.edit().putBoolean(PREF_DOCK_B, b).apply()
@@ -393,6 +394,12 @@ class AppShell(
     private fun updateStatusBar() {
         val dark = (stack.lastOrNull() ?: pages[tab])?.darkTop == true
         WindowInsetsControllerCompat(activity.window, this).isAppearanceLightStatusBars = !dark && !context.isNight
+    }
+
+    /** Nothing but the photo or video: the system bars go too. A swipe from the edge brings them back for a moment. */
+    fun setImmersive(on: Boolean) = WindowInsetsControllerCompat(activity.window, this).run {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (on) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
     }
 
     private fun hideKeyboard() {

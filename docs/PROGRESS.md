@@ -3,14 +3,14 @@
 **Updated:** 2026-12-27
 
 ## Current state
-- `main` = M1 complete, M2.2 actions and trash, glass dock, approved M2–M6 screen designs (local, no remote yet).
-- Branch `feature/collections-tab`, **not committed**, installed on the phone: D-41 to D-48. Release APK 2.38 MB; with glass at 3 columns 1 janky frame in 2,040.
+- `main` = M1 complete, M2.2, glass dock, Collections tab, trash preview, privacy check, video playback, approved M2–M6 screen designs (local, no remote yet).
+- Branch `feature/videos-share-close`, **not committed**, installed on the phone: D-49 to D-55. Release APK 2.48 MB.
 
 ## To check by hand
-Collections (memories picked well?), dock edges at rest, bubbles, hold and glide in the trash, privacy check on a real camera photo, a video with sound.
+Video sound while zooming, drag down to close, clean copy of a real camera photo and video, "Edit in" with your editor.
 
 ## Next step
-Owner's approval, then commit and merge. After that: M2.3 exact copies, or videos in the library grid.
+Owner's approval, then commit and merge. Owner to choose a logo (T1) and the name (T2); then the adaptive icon. After that: M2.3 exact copies.
 
 ## Not in the UI yet
 The handoff's "Later" list (hidden folder, subject lift, clean-up). The map is a plain grid with pins until M3.2.

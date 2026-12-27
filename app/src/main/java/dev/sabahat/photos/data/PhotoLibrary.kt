@@ -54,6 +54,7 @@ class PhotoLibrary(
         if (watching) return
         watching = true
         cr.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, observer)
+        cr.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, observer)
         worker.post(reload)
     }
 

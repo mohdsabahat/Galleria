@@ -3,6 +3,7 @@ package dev.sabahat.photos.ui.grid
 import dev.sabahat.photos.R
 import android.view.View
 import android.view.ViewGroup
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.data.ThumbnailLoader
 import dev.sabahat.photos.data.Videos
@@ -30,8 +31,21 @@ class PhotoGridAdapter(
     var describe: ((index: Int) -> String)? = null
 
     /** The attached tile of a photo, if there is one. By photo, not position: the list may have changed. */
-    fun tiles(rv: RecyclerView) = TileSource { id ->
-        (0 until rv.childCount).map { rv.getChildAt(it) }.firstOrNull { (rv.getChildViewHolder(it) as Holder).id == id }
+    fun tiles(rv: RecyclerView) = object : TileSource {
+        override fun tile(id: Long): View? =
+            (0 until rv.childCount).map { rv.getChildAt(it) }.firstOrNull { (rv.getChildViewHolder(it) as Holder).id == id }
+
+        /** Swiped on to a photo that is not on screen: scroll there, so closing ends in its own tile. */
+        override fun reveal(id: Long): View? {
+            tile(id)?.let { if (it.top >= rv.paddingTop && it.bottom <= rv.height - rv.paddingBottom) return it }
+            val index = ids.indexOf(id)
+            if (index < 0 || rv.height == 0) return null
+            rv.stopScroll()
+            (rv.layoutManager as GridLayoutManager).scrollToPositionWithOffset(index + pad, rv.height / 3)
+            rv.measure(View.MeasureSpec.makeMeasureSpec(rv.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(rv.height, View.MeasureSpec.EXACTLY))
+            rv.layout(rv.left, rv.top, rv.right, rv.bottom)
+            return tile(id)
+        }
     }
 
     class Holder(val view: SquareImageView) : RecyclerView.ViewHolder(view) {

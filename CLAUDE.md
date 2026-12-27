@@ -9,6 +9,7 @@ Tiny, fast, offline Android photo gallery (faces, places, text search). Personal
 4. **No Google Play services / Play Store dependencies.** Use bundled or open-source libs only.
 5. The native screens on `main` are the approved design (2026-12-27); `design/prototype.html` is for behaviour only.
 6. App name lives in one string resource; package ID must not contain the name.
+7. Any file the app saves goes to `Pictures/<app name>` through `AppFolder.save` (`data/CleanCopy.kt`), never anywhere else.
 
 ## Stack
 Kotlin, Android Views + RecyclerView, MediaStore, minSdk 29. No Rust.
