@@ -13,6 +13,7 @@ import dev.sabahat.photos.ui.settings.SettingsScreen
 open class PhotoListScreen(protected val shell: AppShell, title: String, subtitle: String, ids: LongArray) : Screen(shell.context) {
     protected val header = HeaderOverlay(context, title, onPhotos = false, onBack = { shell.pop() }).apply { setSubtitle(subtitle) }
     private val rv = photoGrid(shell)
+    private var shown = ids
     protected var chips: View? = null
         set(value) { field = value; value?.let { addView(it, LayoutParams(MATCH, WRAP)) } }
 
@@ -25,7 +26,13 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
     }
 
-    protected fun show(ids: LongArray) = rv.showPhotos(shell, ids)
+    protected fun show(ids: LongArray) { shown = ids; rv.showPhotos(shell, ids) }
+
+    override fun onTrashChanged(restored: Long?) {
+        val place = rv.layoutManager?.onSaveInstanceState()
+        show(shown)
+        rv.layoutManager?.onRestoreInstanceState(place)
+    }
 
     override fun onInsets(top: Int, bottom: Int) {
         header.setTopInset(top, if (chips != null) dp(64) else 0) // one gradient behind heading and chips
@@ -58,7 +65,8 @@ fun photoGrid(shell: AppShell): RecyclerView {
     }
 }
 
-fun RecyclerView.showPhotos(shell: AppShell, ids: LongArray) {
+fun RecyclerView.showPhotos(shell: AppShell, all: LongArray) {
+    val ids = all.filterNot(shell::isTrashed).toLongArray()
     lateinit var photos: PhotoGridAdapter
     photos = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { shell.openViewer(ids, it, photos.tiles(this)) }
     adapter = photos

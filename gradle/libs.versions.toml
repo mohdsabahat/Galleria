@@ -5,12 +5,14 @@ coreKtx = "1.16.0"
 recyclerview = "1.4.0"
 litert = "1.4.2"
 dynamicanimation = "1.1.0"
+print = "1.0.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
 
 androidx-dynamicanimation = { module = "androidx.dynamicanimation:dynamicanimation", version.ref = "dynamicanimation" }
+androidx-print = { module = "androidx.print:print", version.ref = "print" }
 androidx-litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 
 [plugins]

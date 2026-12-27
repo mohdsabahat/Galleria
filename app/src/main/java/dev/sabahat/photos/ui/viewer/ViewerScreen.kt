@@ -2,6 +2,7 @@ package dev.sabahat.photos.ui.viewer
 
 import android.animation.ValueAnimator
 import android.content.ContentUris
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -19,6 +20,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.doOnPreDraw
+import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
@@ -27,7 +29,10 @@ import androidx.recyclerview.widget.LinearSnapHelper
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
+import androidx.print.PrintHelper
 import dev.sabahat.photos.data.PhotoDetails
+import dev.sabahat.photos.data.PhotoFiles
+import dev.sabahat.photos.data.photoUri
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.grid.HeaderOverlay
 import java.util.concurrent.Executors
@@ -38,15 +43,16 @@ import kotlin.math.sqrt
 /**
  * Photo viewer, always black. Works: swiping, zoom, the thumbnail strip, tap to hide the controls, swipe up for
  * details, swipe down to close. It grows out of the tapped tile and shrinks back into it ([tiles]).
- * Design only: every action and copies.
+ * Design only: exact copies.
  */
 class ViewerScreen(
     private val shell: AppShell,
-    private val ids: LongArray,
+    private val all: LongArray,
     private var index: Int,
     private val tiles: TileSource? = null,
 ) : Screen(shell.context) {
     override val darkTop = true
+    private var ids = all
     private val worker = Executors.newSingleThreadExecutor()
     private var closed = false
     private val pager: RecyclerView = object : RecyclerView(context) {
@@ -63,7 +69,6 @@ class ViewerScreen(
     private val copies = context.label(resources.getQuantityString(R.plurals.copies_sample, 2, 2), 13, Color.WHITE, bold = true)
     private var details: PhotoDetails? = null
     private var chrome = true
-    private var favourite = false
     private val heart: ImageView
     private val thumb = dp(46)
 
@@ -145,11 +150,11 @@ class ViewerScreen(
         heart = fav.getChildAt(0) as ImageView
         bottomBar.addView(context.row {
             listOf(
-                action(R.drawable.ic_share, context.getString(R.string.share)) { shell.notBuilt() },
+                action(R.drawable.ic_share, context.getString(R.string.share)) { shell.actions.send(Intent.ACTION_SEND, ids[index], R.string.share) },
                 fav,
-                action(R.drawable.ic_edit, context.getString(R.string.edit_in)) { shell.notBuilt() },
-                action(R.drawable.ic_open, context.getString(R.string.open_with)) { shell.notBuilt() },
-                action(R.drawable.ic_delete, context.getString(R.string.delete), 0xFFFF6B5E.toInt()) { shell.notBuilt() },
+                action(R.drawable.ic_edit, context.getString(R.string.edit_in)) { shell.actions.send(Intent.ACTION_EDIT, ids[index], R.string.edit_in) },
+                action(R.drawable.ic_open, context.getString(R.string.open_with)) { shell.actions.send(Intent.ACTION_VIEW, ids[index], R.string.open_with) },
+                action(R.drawable.ic_delete, context.getString(R.string.delete), 0xFFFF6B5E.toInt()) { shell.delete(ids[index]) },
             ).forEach { addView(it, lp(0, WRAP, 1f)) }
         }, bottomBar.lp(MATCH, WRAP, start = 4, end = 4, top = 4))
         addView(bottomBar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
@@ -240,9 +245,8 @@ class ViewerScreen(
     private fun setIndex(i: Int) {
         if (i != index) current()?.reset()
         index = i
-        favourite = false
-        heart.setImageResource(R.drawable.ic_heart)
         val id = ids[i]
+        showFavourite(id in shell.favourites)
         background {
             if (ids[index] != id) return@background // already swiped on
             val d = PhotoDetails.load(context.contentResolver, id)
@@ -256,10 +260,96 @@ class ViewerScreen(
     }
 
     private fun toggleFavourite() {
-        favourite = !favourite
-        heart.setImageResource(if (favourite) R.drawable.ic_heart_filled else R.drawable.ic_heart)
-        shell.notBuilt()
+        val id = ids[index]
+        val on = id !in shell.favourites
+        shell.favourites.set(id, on)
+        showFavourite(on)
+        heart.scaleX = 0.7f; heart.scaleY = 0.7f
+        heart.springTo(DynamicAnimation.SCALE_X, 1f)
+        heart.springTo(DynamicAnimation.SCALE_Y, 1f)
     }
+
+    private fun showFavourite(on: Boolean) {
+        heart.setImageResource(if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart)
+        (heart.parent as View).isSelected = on // read out as "selected"
+    }
+
+    /** Leaves out what went to the trash and moves on to the next photo; a [restored] one is shown again. */
+    override fun onTrashChanged(restored: Long?) {
+        if (closed) return
+        val now = ids.getOrNull(index)
+        ids = all.filterNot(shell::isTrashed).toLongArray()
+        if (ids.isEmpty()) { shell.pop(); return }
+        val target = ids.indexOfFirst { it == (restored ?: now) }
+        index = if (target >= 0) target else index.coerceAtMost(ids.size - 1)
+        pager.adapter?.notifyDataSetChanged()
+        strip.adapter?.notifyDataSetChanged()
+        pager.scrollToPosition(index)
+        setIndex(index)
+        centreStrip()
+    }
+
+    // ---------------------------------------------------------------- actions in the details
+
+    private fun wallpaper() = shell.actions.send(Intent.ACTION_ATTACH_DATA, ids[index], R.string.wallpaper)
+
+    private fun print() = try {
+        PrintHelper(context).apply { scaleMode = PrintHelper.SCALE_MODE_FIT }.printBitmap(details?.name ?: "", photoUri(ids[index]))
+    } catch (_: Exception) { shell.toast(R.string.no_app) }
+
+    private fun removeLocation() {
+        val id = ids[index]
+        val app = context.applicationContext
+        shell.actions.withLocationPermission {
+            background {
+                val has = PhotoFiles.hasLocation(app.contentResolver, id)
+                post {
+                    if (has != true) shell.toast(if (has == null) R.string.location_failed else R.string.location_none)
+                    else shell.actions.withWriteAccess(id) {
+                        // Its own thread: closing the viewer must not interrupt a file being written.
+                        Thread {
+                            val ok = PhotoFiles.removeLocation(app, id)
+                            shell.post { shell.toast(if (ok) R.string.location_removed else R.string.location_failed) }
+                        }.start()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun pinned() = shell.prefs.getString(PREF_PINNED, "")!!.split('\n').filter { it.isNotEmpty() }
+
+    /** Pick up to [MAX_PINNED] apps; they then sit in the details of every photo. */
+    private fun pickApps() = shell.push(Sheet(shell, context.getString(R.string.pin_an_app)) { _ ->
+        addView(context.secondary(context.getString(R.string.pin_about, MAX_PINNED)), lp(MATCH, WRAP, start = 20, end = 20, bottom = 8))
+        val list = context.column {}
+        addView(list, lp(MATCH, WRAP))
+        Thread {
+            val apps = shell.actions.apps()
+            shell.post {
+                apps.forEach { app ->
+                    list.addView(context.row {
+                        minimumHeight = dp(56)
+                        setPadding(dp(20), dp(4), dp(20), dp(4))
+                        background = context.ripple(null, 0)
+                        addView(ImageView(context).apply { setImageDrawable(app.icon) }, lp(32, 32, end = 16))
+                        addView(context.label(app.name, 16).singleLine(), lp(0, WRAP, 1f))
+                        val check = context.icon(R.drawable.ic_check)
+                        addView(check, lp(24, 24))
+                        fun mark() { isSelected = app.key in pinned(); check.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE }
+                        mark()
+                        asButton()
+                        setOnClickListener {
+                            val p = pinned()
+                            if (app.key !in p && p.size >= MAX_PINNED) { shell.toast(R.string.pin_full); return@setOnClickListener }
+                            shell.prefs.edit().putString(PREF_PINNED, (if (app.key in p) p - app.key else p + app.key).joinToString("\n")).apply()
+                            mark()
+                        }
+                    })
+                }
+            }
+        }.start()
+    })
 
     private fun toggleChrome() {
         if (spring?.isRunning == true) return
@@ -288,9 +378,20 @@ class ViewerScreen(
             addView(context.row {
                 gravity = Gravity.TOP
                 listOf(
-                    R.drawable.ic_wallpaper to R.string.wallpaper, R.drawable.ic_print to R.string.print,
-                    R.drawable.ic_location_off to R.string.remove_location, R.drawable.ic_pin to R.string.pin_an_app,
-                ).forEach { (icon, name) -> addView(context.iconAction(icon, context.getString(name)) { shell.notBuilt() }, lp(0, WRAP, 1f)) }
+                    Triple(R.drawable.ic_wallpaper, R.string.wallpaper, ::wallpaper), Triple(R.drawable.ic_print, R.string.print, ::print),
+                    Triple(R.drawable.ic_location_off, R.string.remove_location, ::removeLocation),
+                    Triple(R.drawable.ic_pin, R.string.pin_an_app) { shell.pop(); pickApps() },
+                ).forEach { (icon, name, run) -> addView(context.iconAction(icon, context.getString(name)) { run() }, lp(0, WRAP, 1f)) }
+            }, lp(MATCH, WRAP, start = 8, end = 8))
+            val apps = pinned().mapNotNull(shell.actions::app)
+            if (apps.isNotEmpty()) addView(context.row {
+                gravity = Gravity.TOP
+                apps.forEach { app ->
+                    addView(context.iconAction(R.drawable.ic_open, app.name) { shell.actions.openIn(app.key, ids[index]) }.apply {
+                        (getChildAt(0) as ImageView).apply { setImageDrawable(app.icon); imageTintList = null; scaleType = ImageView.ScaleType.FIT_CENTER }
+                    }, lp(0, WRAP, 1f))
+                }
+                repeat(4 - apps.size) { addView(View(context), lp(0, 1, 1f)) }
             }, lp(MATCH, WRAP, start = 8, end = 8))
         })
     }
@@ -371,6 +472,8 @@ fun interface TileSource {
 }
 
 private const val STIFFNESS = 380f
+private const val PREF_PINNED = "pinned_apps"
+private const val MAX_PINNED = 4
 
 /** Identical files: thumbnail and location of each. Tapping one opens it; closing it comes back here. */
 class CopiesScreen(shell: AppShell, id: Long) : PageScreen(shell, shell.context.getString(R.string.exact_copies), shell.context.getString(R.string.sample_data)) {
