@@ -37,6 +37,7 @@ import dev.sabahat.photos.R
 import androidx.print.PrintHelper
 import dev.sabahat.photos.data.AppFolder
 import dev.sabahat.photos.data.CleanCopy
+import dev.sabahat.photos.data.ExactCopies
 import dev.sabahat.photos.data.PhotoDetails
 import dev.sabahat.photos.data.PhotoFiles
 import dev.sabahat.photos.data.PrivacyCheck
@@ -53,7 +54,7 @@ import kotlin.math.sqrt
  * Photo viewer, always black. Works: swiping, zoom, the thumbnail strip, tap to hide the controls, swipe up for
  * details, drag down to close: the photo follows the finger. It grows out of the tapped tile and shrinks back into it ([tiles]).
  * Videos play in place. For photos in the trash ([inTrash]) the actions are restore and delete forever.
- * Design only: exact copies.
+ * A pill says when the photo has exact copies ([showCopies]).
  */
 class ViewerScreen(
     private val shell: AppShell,
@@ -61,13 +62,15 @@ class ViewerScreen(
     private var index: Int,
     private val tiles: TileSource? = null,
     private val inTrash: Boolean = false,
+    private val showCopies: Boolean = true,
 ) : Screen(shell.context) {
     override val darkTop = true
     private var ids = all
     private val gone = HashSet<Long>()           // left the trash while it was being looked through
     private val video = VideoLayer(context, ::onVideoPlaying) { shell.toast(R.string.cannot_play) }
     private val worker = Executors.newSingleThreadExecutor()
-    private var closed = false
+    @Volatile private var closed = false
+    @Volatile private var shown = -1L            // id of the photo on screen, for the threads
     private val pager: RecyclerView = object : RecyclerView(context) {
         // Before anything else: a zoomed photo keeps its touches from the RecyclerView, but not from the gestures.
         override fun dispatchTouchEvent(e: MotionEvent): Boolean {
@@ -82,7 +85,8 @@ class ViewerScreen(
     private val strip = RecyclerView(context)
     private val header = HeaderOverlay(context, "", onPhotos = true, onBack = { shell.pop() })
     private val bottomBar = context.column { setBackgroundColor(0xCC000000.toInt()); isClickable = true }
-    private val copies = context.label(resources.getQuantityString(R.plurals.copies_sample, 2, 2), 13, Color.WHITE, bold = true)
+    private val copies = context.label("", 13, Color.WHITE, bold = true)
+    private var identical = emptyList<ExactCopies.Copy>() // the shown photo and its copies
     private var details: PhotoDetails? = null
     private var chrome = true
     private val heart: ImageView
@@ -209,6 +213,16 @@ class ViewerScreen(
         if (!reading) postDelayed(autoHide, ms) // a screen reader needs the controls to stay
     }
 
+    /** On its own thread: reading a long video must not hold up the next photo. Stops when that is swiped to. */
+    private val findCopies: Runnable = Runnable {
+        val id = ids[index]
+        val app = context.applicationContext
+        Thread {
+            val found = ExactCopies.of(app, id) { closed || shown != id }
+            if (found.isNotEmpty()) post { if (!closed && shown == id) showCopies(found) }
+        }.apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+
     private fun current(): ZoomImageView? = pager.findViewHolderForAdapterPosition(index)?.itemView as? ZoomImageView
 
     init {
@@ -257,7 +271,7 @@ class ViewerScreen(
             background = android.graphics.drawable.InsetDrawable(context.ripple(context.rounded(0xB3161616.toInt(), 16), 16), 0, dp(8), 0, dp(8))
             setPadding(dp(14), 0, dp(14), 0)
             asButton()
-            setOnClickListener { shell.push(CopiesScreen(shell, ids[index])) }
+            setOnClickListener { shell.push(CopiesScreen(shell, identical, ids[index])) }
         }
         header.addAction(R.drawable.ic_info, context.getString(R.string.details)) { showDetails() }
 
@@ -288,7 +302,7 @@ class ViewerScreen(
         addView(bottomBar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         addView(header, LayoutParams(MATCH, WRAP))
         addView(copies, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        if (inTrash) copies.visibility = View.GONE
+        copies.visibility = View.GONE
 
         pager.scrollToPosition(index)
         setIndex(index)
@@ -390,8 +404,14 @@ class ViewerScreen(
         if (i != index) current()?.reset()
         index = i
         val id = ids[i]
+        shown = id
         showFavourite(id in shell.favourites)
         if (pager.scrollState == RecyclerView.SCROLL_STATE_IDLE) showVideo()
+        identical = emptyList()
+        copies.animate().cancel()
+        copies.visibility = View.GONE
+        removeCallbacks(findCopies)
+        if (showCopies && !inTrash) postDelayed(findCopies, SETTLED_MS) // not for photos that are only swiped past
         background {
             if (ids[index] != id) return@background // already swiped on
             val d = PhotoDetails.load(context.contentResolver, id)
@@ -402,6 +422,15 @@ class ViewerScreen(
                 header.setSubtitle(d?.time ?: "")
             }
         }
+    }
+
+    private fun showCopies(found: List<ExactCopies.Copy>) {
+        identical = found
+        copies.text = resources.getQuantityString(R.plurals.copies, found.size - 1, found.size - 1)
+        copies.visibility = if (chrome) View.VISIBLE else View.INVISIBLE
+        if (!chrome || spring?.isRunning == true || pull > 0f) return // these set how much of it shows
+        copies.alpha = 0f
+        copies.animate().alpha(1f).setDuration(150).withEndAction(null).start()
     }
 
     private fun toggleFavourite() {
@@ -425,8 +454,8 @@ class ViewerScreen(
         val now = ids.getOrNull(index)
         if (inTrash) restored?.let { gone += it }
         ids = all.filterNot { if (inTrash) it in gone else shell.isTrashed(it) }.toLongArray()
-        if (ids.isEmpty()) { shell.pop(); return }
-        val target = ids.indexOfFirst { it == (restored?.takeUnless { inTrash } ?: now) }
+        if (ids.isEmpty()) { shell.close(this); return }
+        val target = listOfNotNull(restored?.takeUnless { inTrash }, now).map { ids.indexOf(it) }.firstOrNull { it >= 0 } ?: -1
         index = if (target >= 0) target else index.coerceAtMost(ids.size - 1)
         pager.adapter?.notifyDataSetChanged()
         strip.adapter?.notifyDataSetChanged()
@@ -595,7 +624,7 @@ class ViewerScreen(
         shell.setImmersive(!chrome)
         removeCallbacks(autoHide)
         if (chrome && video.isPlaying) hideSoon(NEXT_HIDE_MS)
-        listOfNotNull(header, bottomBar, copies.takeUnless { inTrash }).forEach { v ->
+        listOfNotNull(header, bottomBar, copies.takeIf { identical.isNotEmpty() }).forEach { v ->
             v.animate().cancel()
             if (chrome) v.visibility = View.VISIBLE
             v.animate().alpha(if (chrome) 1f else 0f).setDuration(150).withEndAction { if (!chrome) v.visibility = View.INVISIBLE }.start()
@@ -652,6 +681,7 @@ class ViewerScreen(
     override fun onRemoved() {
         closed = true
         removeCallbacks(autoHide)
+        removeCallbacks(findCopies)
         shell.setImmersive(false)
         lastFrame = video.frame()
         video.stop()
@@ -731,37 +761,6 @@ fun interface TileSource {
 private const val STIFFNESS = 380f
 private const val FIRST_HIDE_MS = 1500L
 private const val NEXT_HIDE_MS = 2500L
+private const val SETTLED_MS = 250L
 private const val PREF_PINNED = "pinned_apps"
 private const val MAX_PINNED = 4
-
-/** Identical files: thumbnail and location of each. Tapping one opens it; closing it comes back here. */
-class CopiesScreen(shell: AppShell, id: Long) : PageScreen(shell, shell.context.getString(R.string.exact_copies), shell.context.getString(R.string.sample_data)) {
-    init {
-        val folders = listOf("DCIM/Camera/", "Pictures/WhatsApp Images/")
-        var keep = 0
-        val marks = ArrayList<TextView>()
-        fun refresh() = marks.forEachIndexed { i, m -> m.setChipSelected(i == keep); m.text = context.getString(if (i == keep) R.string.keep else R.string.delete) }
-        folders.forEachIndexed { i, folder ->
-            add(context.row {
-                minimumHeight = dp(88)
-                background = context.ripple(null, 12)
-                addView(ImageView(context).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    clipRound(12)
-                    shell.loader.into(this, id, dp(72))
-                }, lp(72, 72))
-                addView(context.column {
-                    addView(context.label(folder, 15))
-                    addView(context.secondary(context.getString(R.string.tap_to_view)))
-                }, lp(0, WRAP, 1f, start = 14, end = 8))
-                addView(context.chip("") { keep = i; refresh() }.also { marks += it })
-                contentDescription = context.getString(R.string.copy_in, folder)
-                asButton()
-                setOnClickListener { shell.openViewer(longArrayOf(id), 0) }
-            }, top = if (i == 0) 8 else 4)
-        }
-        refresh()
-        add(context.button(context.getString(R.string.keep_one), primary = false) { shell.notBuilt() }.apply { setTextColor(context.getColor(R.color.delete)) }, top = 20)
-        add(context.secondary(context.getString(R.string.trash_note)), top = 10)
-    }
-}

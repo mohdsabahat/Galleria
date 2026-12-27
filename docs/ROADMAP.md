@@ -16,14 +16,15 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☑ **Design approval gate**: M2–M6 screens approved (D-25); small changes to come from the owner
 
 ## M2 Viewer
-- ◐ M2.1 Viewer, strip, zoom, open/close from the tile (D-33), drag to close (D-53). Waiting for approval
+- ☑ M2.1 Viewer, strip, zoom, open/close from the tile (D-33), drag to close (D-53). Approved, merged
 - ☑ M2.2 Actions, delete with Undo, Trash screen (D-38 to D-40). Approved, merged
-- ☐ M2.3 Exact copies (size, then SHA-256) with thumbnail+location list
+- ☑ M2.3 Exact copies (size, then SHA-256) with thumbnail+location list, and all copies in Settings > Storage (D-58). Approved, merged
+- ⏸ M2.4 (later, owner's idea) **Similar photos**: the same photo in different sizes or quality (WhatsApp copy next to the original). A list of its own, never mixed with exact copies: it is a guess, so the owner compares and picks; suggest the largest. Compare small picture fingerprints, made during indexing (after M3.1)
 
 ## Dock and tabs
 - ☑ Glass dock look and decorated People bubbles (D-36, D-37). Approved, merged
 - ☑ Collections tab, dock hairline, trash preview and selecting, bubbles by relation, privacy check, video playback (D-41 to D-46). Approved, merged
-- ◐ Videos in the library grid, clean copy, save folder, video auto-hide and zoom (D-49 to D-54). Waiting for approval
+- ☑ Videos in the library grid, clean copy, save folder, video auto-hide and zoom (D-49 to D-54). Approved, merged
 
 ## M3 Indexing & Places
 - ☐ M3.1 Background, pausable indexer
@@ -47,6 +48,6 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 
 ## Tasks (unscheduled)
 - Test device: Redmi Note 13 Pro only
-- ◐ T1 (concepts in `design/logo/`, owner to choose) **Logo + adaptive app icon** (no animated splash; system splash with icon only)
-- ◐ T2 Final app name ("Galleria" considered, D-55)
+- ☑ T1 **Logo + adaptive app icon**: "Last row" (D-57). Approved, merged (no animated splash; system splash with icon only)
+- ☑ T2 Final app name: Galleria (D-56)
 - ☐ T3 Check India map borders before any public share

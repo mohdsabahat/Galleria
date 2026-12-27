@@ -237,6 +237,15 @@ class AppShell(
         }
     }
 
+    /** Takes [s] away, also from under other screens. */
+    fun close(s: Screen) {
+        if (stack.lastOrNull() === s) { pop(); return }
+        if (!stack.remove(s)) return
+        s.onRemoved()
+        removeView(s)
+        updateBelow()
+    }
+
     /** True when there was something to go back from. */
     fun back(): Boolean {
         val top = stack.lastOrNull()
@@ -257,23 +266,27 @@ class AppShell(
     }
 
     /** With [tiles] the photo grows out of its tile and shrinks back into it. */
-    fun openViewer(ids: LongArray, index: Int, tiles: TileSource? = null) = push(ViewerScreen(this, ids, index, tiles))
+    fun openViewer(ids: LongArray, index: Int, tiles: TileSource? = null, showCopies: Boolean = true) = push(ViewerScreen(this, ids, index, tiles, showCopies = showCopies))
 
     // ---------------------------------------------------------------- trash
 
     fun isTrashed(id: Long) = id in trashed
 
     /** To the trash, with a way back on screen. Android 10 has no trash, so there the owner is asked first. */
-    fun delete(id: Long) {
-        if (actions.hasTrash) actions.setTrashed(listOf(id), true) {
-            trashed += id
+    fun delete(id: Long) = delete(listOf(id)) {}
+
+    /** [done] runs when it really happened, before the screens change. */
+    fun delete(ids: List<Long>, done: () -> Unit) {
+        if (actions.hasTrash) actions.setTrashed(ids, true) {
+            trashed += ids
+            done()
             trashChanged(null)
-            showSnack(context.getString(R.string.moved_to_trash), context.getString(R.string.undo)) { restore(listOf(id)) }
+            showSnack(context.getString(R.string.moved_to_trash), context.getString(R.string.undo)) { restore(ids) }
         } else push(Sheet(this, context.getString(R.string.delete_forever_question)) { _ ->
             addView(context.secondary(context.getString(R.string.no_trash_here), 15), lp(MATCH, WRAP, start = 20, end = 20))
             addView(context.button(context.getString(R.string.delete_forever)) {
                 pop()
-                actions.deleteForever(listOf(id)) { trashed += id; trashChanged(null) }
+                actions.deleteForever(ids) { trashed += ids; done(); trashChanged(null) }
             }, lp(MATCH, WRAP, start = 20, end = 20, top = 20))
         })
     }
@@ -285,6 +298,9 @@ class AppShell(
     }
 
     fun deleteForever(ids: List<Long>, done: () -> Unit) = actions.deleteForever(ids) { done(); trashChanged(null) }
+
+    /** Files called identical were not: every open screen looks again. */
+    fun copiesChanged() = trashChanged(null)
 
     private fun trashChanged(restored: Long?) {
         pages.forEach { it?.onTrashChanged(restored) }

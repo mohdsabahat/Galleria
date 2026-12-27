@@ -1,5 +1,10 @@
+<!-- "Last row" (design/logo/b-last-row.svg): the photo grid, filled from the bottom, with one face in it.
+     A little smaller than the drawing, so that round icon masks do not touch the corners. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M34,34h40v40h-40z" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.92" android:scaleY="0.92">
+        <path android:fillColor="#F2F2F2" android:pathData="M49.1,28.9h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M66.7,28.9h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M31.5,46.5h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M66.7,46.5h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M31.5,64.1h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M49.1,64.1h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M66.7,64.1h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z" />
+        <path android:fillColor="#FFB454" android:pathData="M46.5,54a7.5,7.5 0 1 1 15,0a7.5,7.5 0 1 1 -15,0z" />
+    </group>
 </vector>
