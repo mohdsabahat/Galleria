@@ -1,12 +1,16 @@
 package dev.sabahat.photos.ui.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.Switch
 import dev.sabahat.photos.R
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.people.PeopleScreen
 
-/** Appearance and the grouping switch work; the sub pages are design only, except the dock style in Developer mode. */
+/** Appearance and the grouping switch work; so do the trash and the dock choices in Developer mode; the rest is design only. */
 class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getString(R.string.settings)) {
     init {
         add(context.sectionTitle(context.getString(R.string.appearance)), top = 8)
@@ -29,6 +33,7 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
             shell.refreshPeople()
         }, top = 16)
         row(settingRow(R.drawable.ic_backup, context.getString(R.string.backup), context.getString(R.string.never_backed_up)) { shell.push(BackupPage(shell)) })
+        if (Build.VERSION.SDK_INT >= 30) row(settingRow(R.drawable.ic_delete, context.getString(R.string.trash), context.getString(R.string.trash_row)) { shell.push(TrashScreen(shell)) })
         row(settingRow(R.drawable.ic_storage, context.getString(R.string.storage), context.getString(R.string.storage_about)) { shell.push(StoragePage(shell)) })
         row(settingRow(R.drawable.ic_code, context.getString(R.string.developer_mode), context.getString(R.string.developer_about)) { shell.push(DeveloperPage(shell)) })
         row(settingRow(R.drawable.ic_info, context.getString(R.string.about), context.getString(R.string.about_about)) { shell.push(AboutPage(shell)) })
@@ -87,6 +92,10 @@ class DeveloperPage(shell: AppShell) : PageScreen(shell, shell.context.getString
         add(fact(context.getString(R.string.faces_indexed), "–"))
         add(context.sectionTitle(context.getString(R.string.dock_style)), top = 20)
         body.addView(context.choiceChips(resources.getStringArray(R.array.dock_styles).toList(), if (shell.prefs.getBoolean(AppShell.PREF_DOCK_B, false)) 1 else 0) { shell.setDockStyleB(it == 1) })
+        if (Build.VERSION.SDK_INT >= 33) {
+            add(context.sectionTitle(context.getString(R.string.dock_look)), top = 20)
+            body.addView(context.choiceChips(resources.getStringArray(R.array.dock_looks).toList(), if (shell.prefs.getBoolean(AppShell.PREF_DOCK_GLASS, false)) 1 else 0) { shell.setDockGlass(it == 1) })
+        }
     }
 
     private fun details(m: Model) = shell.push(Sheet(shell, m.name) { _ ->
@@ -113,7 +122,14 @@ class AboutPage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.s
         add(context.label(context.getString(R.string.app_name), 22, bold = true), top = 8)
         add(context.secondary(context.getString(R.string.version, info.versionName), 15), top = 2)
         add(context.label(context.getString(R.string.works_offline), 15), top = 16)
-        add(context.sectionTitle(context.getString(R.string.made_with)), top = 28)
+        body.addView(settingRow(0, "Mohd Sabahat", GITHUB, context.icon(R.drawable.ic_open, context.getColor(R.color.text_secondary))) {
+            // The browser goes online, not this app.
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://$GITHUB"))) }
+            catch (_: ActivityNotFoundException) { shell.toast(R.string.no_app) }
+        }, body.lp(MATCH, WRAP, top = 12))
+        add(context.sectionTitle(context.getString(R.string.made_with)), top = 20)
         listOf("LiteRT" to "Apache 2.0", "BlazeFace" to "Apache 2.0", "EdgeFace-XS" to context.getString(R.string.non_commercial), "GeoNames" to "CC BY 4.0").forEach { (n, l) -> add(fact(n, l)) }
     }
+
+    private companion object { const val GITHUB = "github.com/mohdsabahat" }
 }

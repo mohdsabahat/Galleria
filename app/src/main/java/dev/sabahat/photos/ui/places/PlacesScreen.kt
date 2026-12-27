@@ -69,6 +69,8 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
 
     private fun open(p: Place) = shell.push(PhotoListScreen(shell, p.name, context.getString(R.string.sample_data_after, resources.getQuantityString(R.plurals.photo_count, p.count, p.count)), p.ids))
 
+    override fun contentBottom() = list.top + list.contentBottom()
+
     override fun onInsets(top: Int, bottom: Int) {
         header.setTopInset(top)
         val mapH = maxOf(resources.displayMetrics.heightPixels * 36 / 100, top + dp(230))

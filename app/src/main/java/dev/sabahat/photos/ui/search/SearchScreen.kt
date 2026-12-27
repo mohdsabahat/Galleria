@@ -178,6 +178,9 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         return true
     }
 
+    override fun contentBottom() =
+        if (results.visibility == View.VISIBLE) page.top + results.top + results.contentBottom() else page.top + startScroll.top + startScroll.contentBottom()
+
     override fun onInsets(top: Int, bottom: Int) {
         page.setPadding(0, top, 0, 0)
         startScroll.setPadding(0, 0, 0, bottom)

@@ -3,6 +3,7 @@ package dev.sabahat.photos.ui
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
@@ -55,7 +56,14 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
-        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) showGallery() else showMessage(R.string.permission_needed)
+        val granted = results.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (code != 1) shell?.actions?.onResult(code, granted)
+        else if (granted) showGallery() else showMessage(R.string.permission_needed)
+    }
+
+    @Deprecated("Plain Activity: no result launchers")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        shell?.actions?.onResult(code, result == RESULT_OK)
     }
 
     override fun onStart() {

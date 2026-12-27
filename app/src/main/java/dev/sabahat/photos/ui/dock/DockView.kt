@@ -33,6 +33,18 @@ class DockView(context: Context, private val onTab: (Int) -> Unit) : LinearLayou
     var styleA = true
         set(value) { field = value; setPosition(position) }
 
+    /** No own background: [DockGlass] draws the base underneath. */
+    var glass = false
+        set(value) {
+            field = value
+            val color = context.getColor(R.color.dock)
+            val outline = context.getColor(R.color.dock_outline)
+            for (v in listOf(bar, searchButton)) {
+                v.background = if (value) null else context.rounded(color, HEIGHT_DP / 2, outline)
+                v.elevation = if (value) 0f else dp(6).toFloat()
+            }
+        }
+
     private class Item(val root: View, val icon: ImageView, val label: TextView?, val outline: Int, val filled: Int)
 
     private val text = context.getColor(R.color.text)
@@ -62,12 +74,7 @@ class DockView(context: Context, private val onTab: (Int) -> Unit) : LinearLayou
 
     init {
         clipChildren = false
-        val outline = context.getColor(R.color.dock_outline)
-        bar.apply {
-            background = context.rounded(context.getColor(R.color.dock), HEIGHT_DP / 2, outline)
-            elevation = dp(6).toFloat()
-            setPadding(dp(5), dp(5), dp(5), dp(5))
-        }
+        bar.setPadding(dp(5), dp(5), dp(5), dp(5))
         addTab(context.getString(R.string.heading_library), R.drawable.ic_library, R.drawable.ic_library_filled)
         addTab(context.getString(R.string.people), R.drawable.ic_people, R.drawable.ic_people_filled)
         addTab(context.getString(R.string.places), R.drawable.ic_places, R.drawable.ic_places_filled)
@@ -75,8 +82,6 @@ class DockView(context: Context, private val onTab: (Int) -> Unit) : LinearLayou
 
         val icon = context.icon(R.drawable.ic_search)
         searchButton.apply {
-            background = context.rounded(context.getColor(R.color.dock), HEIGHT_DP / 2, outline)
-            elevation = dp(6).toFloat()
             addView(View(context).apply { background = searchFill }, FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
             addView(icon, FrameLayout.LayoutParams(-1, -1))
             foreground = context.ripple(null, HEIGHT_DP / 2)
@@ -85,7 +90,8 @@ class DockView(context: Context, private val onTab: (Int) -> Unit) : LinearLayou
             setOnClickListener { onTab(3) }
         }
         items += Item(searchButton, icon, null, R.drawable.ic_search, R.drawable.ic_search_filled)
-        addView(searchButton, lp(HEIGHT_DP, HEIGHT_DP, start = 8))
+        addView(searchButton, lp(HEIGHT_DP, HEIGHT_DP, start = GAP_DP))
+        glass = false
         setPosition(0f)
     }
 
@@ -128,5 +134,8 @@ class DockView(context: Context, private val onTab: (Int) -> Unit) : LinearLayou
         bar.invalidate()
     }
 
-    companion object { const val HEIGHT_DP = 64 }
+    companion object {
+        const val HEIGHT_DP = 64
+        const val GAP_DP = 8 // between the bar and the search button
+    }
 }

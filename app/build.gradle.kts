@@ -54,5 +54,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.dynamicanimation) // springs for pinch zoom (39 KB)
+    implementation(libs.androidx.print) // printing a photo (about 20 KB)
     implementation(libs.androidx.litert) // M0.2 spike: measuring size
 }

@@ -19,6 +19,7 @@ import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.ui.AppShell
 import dev.sabahat.photos.ui.PinchDetector
 import dev.sabahat.photos.ui.Screen
+import dev.sabahat.photos.ui.contentBottom
 import dev.sabahat.photos.ui.settings.SettingsScreen
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -192,6 +193,8 @@ class GalleryView(
             if (pinchDemo) postDelayed({ playPinchDemo() }, 1500)
         }
     }
+
+    override fun contentBottom() = rv.contentBottom()
 
     override fun onInsets(top: Int, bottom: Int) {
         header.setTopInset(top)

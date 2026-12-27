@@ -1,5 +1,7 @@
 package dev.sabahat.photos.ui.people
 
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -121,6 +123,8 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
     private var top = 0
     private var bottom = 0
 
+    override fun contentBottom() = if (map.visibility == View.VISIBLE) (map.getChildAt(0)?.height ?: 0) - map.scrollY.toFloat() else scroll.contentBottom()
+
     override fun onInsets(top: Int, bottom: Int) {
         this.top = top
         this.bottom = bottom
@@ -150,16 +154,21 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
  * Packed circles: most photographed person largest and central, diameter grows with the square root of the count.
  * As wide as the screen when everybody fits on it. Otherwise wider as well as higher, in the shape of the screen,
  * so nobody is far from the middle; [frame] then lets it be dragged in every direction.
+ * Behind the people: thin orbits around the central one with a few small dots on them, and a ring around everybody.
  */
 class BubbleCloud(shell: AppShell, private val people: List<Person>, private val frame: PanView, onOpen: (Person) -> Unit) : ViewGroup(shell.context) {
     private class Spot(val x: Float, val y: Float, val r: Float)
 
-    private val labelH = dp(20)
+    private fun labelH(i: Int) = dp(if (i == 0) 38 else 20) // the central person also shows the count
+    private val ink = context.getColor(R.color.text)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = ink }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink }
     private var spots = emptyList<Spot>()
     private val biggest = people.maxOf { it.count }
 
     init {
-        people.forEach { p ->
+        setWillNotDraw(false)
+        people.forEachIndexed { i, p ->
             val size = diameter(p).toInt()
             addView(FrameLayout(context).apply {
                 addView(ImageView(context).apply {
@@ -169,7 +178,10 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, private val
                     foreground = context.ripple(null, 90)
                     shell.loader.into(this, p.ids.last(), size)
                 }, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-                addView(context.label(p.name, 13, bold = true).singleLine().apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+                addView(context.column {
+                    addView(context.label(p.name, if (i == 0) 15 else 13, bold = true).singleLine().apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP))
+                    if (i == 0) addView(context.secondary(resources.getQuantityString(R.plurals.photo_count, p.count, p.count), 12).singleLine().apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP))
+                }, FrameLayout.LayoutParams(MATCH, labelH(i), Gravity.BOTTOM))
                 contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
                 asButton()
                 setOnClickListener { onOpen(p) }
@@ -182,9 +194,9 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, private val
     /** Walk outwards on a spiral from the centre until the circle fits between the ones already placed. */
     private fun pack(width: Int): List<Spot> {
         val placed = ArrayList<Spot>()
-        val gap = dp(2)
-        for (p in people) {
-            val r = diameter(p) / 2 + labelH / 2f + gap // room for the name underneath
+        val gap = dp(6)
+        for ((i, p) in people.withIndex()) {
+            val r = diameter(p) / 2 + labelH(i) / 2f + gap // room for the name underneath
             var angle = 0f
             while (true) {
                 val dist = angle * dp(2)
@@ -218,13 +230,43 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, private val
         }
         for (i in 0 until childCount) {
             val d = diameter(people[i]).toInt()
-            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(max(d, dp(88)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(d + labelH, MeasureSpec.EXACTLY))
+            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(max(d, dp(88)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(d + labelH(i), MeasureSpec.EXACTLY))
         }
         setMeasuredDimension(packedW, max(packedH(), 1))
     }
 
     private var packedW = 0
     private fun packedH() = ceil(spots.maxOf { it.y + it.r }).toInt()
+
+    override fun onDraw(c: Canvas) {
+        val me = spots.firstOrNull() ?: return
+        val cx = me.x
+        val cy = me.y - labelH(0) / 2f
+        val inner = diameter(people[0]) / 2
+        line.strokeWidth = dp(1).toFloat()
+        line.alpha = 0x34
+        val far = max(hypot(cx, cy), hypot(width - cx, height - cy))
+        var orbit = inner * 1.7f
+        var n = 0
+        while (orbit < far) {
+            c.drawCircle(cx, cy, orbit, line)
+            repeat(DOTS) {
+                val angle = n * 2.4f // golden angle: looks scattered, never lines up
+                val x = cx + cos(angle) * orbit
+                val y = cy + sin(angle) * orbit
+                val r = dp(1.5f + n % 3).toFloat()
+                dot.alpha = 0x50 + 0x28 * (n % 3)
+                if (spots.none { hypot(it.x - x, it.y - y) < it.r + r }) c.drawCircle(x, y, r, dot)
+                n++
+            }
+            orbit += inner * 0.95f
+        }
+        for (i in spots.indices) { // a ring just outside each photo, stronger around the central one
+            line.strokeWidth = dp(if (i == 0) 2 else 1).toFloat()
+            line.alpha = if (i == 0) 0xFF else 0x50
+            c.drawCircle(spots[i].x, spots[i].y - labelH(i) / 2f, diameter(people[i]) / 2 + dp(if (i == 0) 4 else 2), line)
+        }
+    }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         for (i in spots.indices) {
@@ -234,4 +276,6 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, private val
             c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
         }
     }
+
+    private companion object { const val DOTS = 12 } // tried per orbit; those behind a person are left out
 }

@@ -17,8 +17,12 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 
 ## M2 Viewer
 - ◐ M2.1 Viewer, strip, zoom, open/close from the tile done (D-33); left: drag to close
-- ☐ M2.2 Actions + delete via system trash
+- ☑ M2.2 Actions, delete with Undo, Trash screen (D-38 to D-40). Approved, merged
 - ☐ M2.3 Exact copies (size, then SHA-256) with thumbnail+location list
+
+## Dock and tabs
+- ☑ Glass dock look and decorated People bubbles (D-36, D-37). Approved, merged
+- ⏸ **Proposed, not approved:** Collections tab instead of Places: Memories, a Places row (See all opens today's Places page with its map), types, albums, Trash. Dock stays at Library / People / Collections + Search
 
 ## M3 Indexing & Places
 - ☐ M3.1 Background, pausable indexer

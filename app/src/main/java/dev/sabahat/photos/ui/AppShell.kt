@@ -3,12 +3,14 @@ package dev.sabahat.photos.ui
 import dev.sabahat.photos.R
 import android.app.Activity
 import android.content.Context
+import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -18,9 +20,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
+import dev.sabahat.photos.data.Favourites
 import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.data.Samples
 import dev.sabahat.photos.data.ThumbnailLoader
+import dev.sabahat.photos.ui.dock.DockGlass
 import dev.sabahat.photos.ui.dock.DockView
 import dev.sabahat.photos.ui.people.PeopleScreen
 import dev.sabahat.photos.ui.places.PlacesScreen
@@ -46,9 +50,21 @@ class AppShell(
         private set
     val samples by lazy { Samples(initialPhotos) } // made-up data: stays as it was at launch
 
+    val favourites = Favourites(context)
+    val actions = PhotoActions(activity, ::toast)
+    private val trashed = HashSet<Long>()               // by this app since launch; lists already open leave them out
+    private var snack: View? = null
+
     private val pages = arrayOfNulls<Screen>(TABS)      // built when first shown, to keep launch fast
-    private val pageHost = FrameLayout(context)
+    private val pageHost = object : FrameLayout(context) {
+        // Anything that moves or changes in a page also changes what the glass shows.
+        override fun onDescendantInvalidated(child: View, target: View) {
+            super.onDescendantInvalidated(child, target)
+            glass?.invalidate()
+        }
+    }
     private val dock = DockView(context) { goTo(it) }
+    private var glass: View? = null
     private val stack = ArrayList<Screen>()
     private var insetTop = 0
     private var insetBottom = 0
@@ -70,6 +86,7 @@ class AppShell(
         addView(pageHost, LayoutParams(MATCH, MATCH))
         addView(dock, LayoutParams(minOf(resources.displayMetrics.widthPixels - dp(32), dp(360)), dp(DockView.HEIGHT_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         dock.styleA = !prefs.getBoolean(PREF_DOCK_B, false)
+        setDockGlass(prefs.getBoolean(PREF_DOCK_GLASS, false))
         page(0)
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -77,6 +94,7 @@ class AppShell(
             insetBottom = bars.bottom
             insetIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             (dock.layoutParams as LayoutParams).bottomMargin = maxOf(bars.bottom, dp(8)) + dp(8)
+            placeGlass()
             dock.requestLayout()
             pages.forEach { it?.let(::applyInsets) }
             stack.forEach(::applyInsets)
@@ -193,6 +211,7 @@ class AppShell(
     // ---------------------------------------------------------------- pushed screens
 
     fun push(s: Screen) {
+        dismissSnack()
         hideKeyboard()
         stack += s
         addView(s, LayoutParams(MATCH, MATCH))
@@ -237,12 +256,107 @@ class AppShell(
     /** With [tiles] the photo grows out of its tile and shrinks back into it. */
     fun openViewer(ids: LongArray, index: Int, tiles: TileSource? = null) = push(ViewerScreen(this, ids, index, tiles))
 
+    // ---------------------------------------------------------------- trash
+
+    fun isTrashed(id: Long) = id in trashed
+
+    /** To the trash, with a way back on screen. Android 10 has no trash, so there the owner is asked first. */
+    fun delete(id: Long) {
+        if (actions.hasTrash) actions.setTrashed(listOf(id), true) {
+            trashed += id
+            trashChanged(null)
+            showSnack(context.getString(R.string.moved_to_trash), context.getString(R.string.undo)) { restore(listOf(id)) }
+        } else push(Sheet(this, context.getString(R.string.delete_forever_question)) { _ ->
+            addView(context.secondary(context.getString(R.string.no_trash_here), 15), lp(MATCH, WRAP, start = 20, end = 20))
+            addView(context.button(context.getString(R.string.delete_forever)) {
+                pop()
+                actions.deleteForever(listOf(id)) { trashed += id; trashChanged(null) }
+            }, lp(MATCH, WRAP, start = 20, end = 20, top = 20))
+        })
+    }
+
+    fun restore(ids: List<Long>, done: () -> Unit = {}) = actions.setTrashed(ids, false) {
+        trashed -= ids.toSet()
+        done()
+        trashChanged(ids.first())
+    }
+
+    private fun trashChanged(restored: Long?) {
+        pages.forEach { it?.onTrashChanged(restored) }
+        stack.toList().forEach { it.onTrashChanged(restored) } // a viewer without photos left closes itself
+    }
+
+    /** One line with one action, above the controls at the bottom. */
+    private fun showSnack(text: String, action: String, onAction: () -> Unit) {
+        dismissSnack()
+        val v = context.row {
+            background = context.rounded(0xFF2A2A2A.toInt(), 24)
+            elevation = dp(6).toFloat()
+            setPadding(dp(20), 0, dp(4), 0)
+            isClickable = true
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            addView(context.label(text, 15, -1), lp(WRAP, WRAP, end = 8))
+            addView(context.label(action, 15, -1, bold = true).apply {
+                gravity = Gravity.CENTER
+                minHeight = dp(48)
+                setPadding(dp(16), 0, dp(16), 0)
+                background = context.ripple(null)
+                asButton()
+                setOnClickListener { dismissSnack(); onAction() }
+            })
+        }
+        snack = v
+        val above = if (stack.lastOrNull() is ViewerScreen) 156 else DockView.HEIGHT_DP + 32
+        addView(v, LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = insetBottom + dp(above) })
+        v.alpha = 0f
+        v.animate().alpha(1f).setDuration(150).start()
+        val ms = context.getSystemService(AccessibilityManager::class.java)
+            .getRecommendedTimeoutMillis(SNACK_MS, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS)
+        v.postDelayed({ if (snack === v) dismissSnack() }, ms.toLong())
+    }
+
+    private fun dismissSnack() {
+        val v = snack ?: return
+        snack = null
+        v.animate().alpha(0f).setDuration(150).withEndAction { removeView(v) }.start()
+    }
+
     /** Everything that is only a design so far ends here. */
-    fun notBuilt() = Toast.makeText(context, context.getString(R.string.not_built), Toast.LENGTH_SHORT).show()
+    fun notBuilt() = toast(R.string.not_built)
+
+    fun toast(res: Int) = Toast.makeText(context, res, Toast.LENGTH_SHORT).show()
 
     fun setDockStyleB(b: Boolean) {
         prefs.edit().putBoolean(PREF_DOCK_B, b).apply()
         dock.styleA = !b
+    }
+
+    /** Glass needs Android 13; before that the dock keeps its solid base. */
+    fun setDockGlass(on: Boolean) {
+        prefs.edit().putBoolean(PREF_DOCK_GLASS, on).apply()
+        glass?.let(::removeView)
+        glass = null
+        if (on && Build.VERSION.SDK_INT >= 33) {
+            glass = DockGlass(context, pageHost, ::glassStrength).also { addView(it, indexOfChild(dock)) }
+            placeGlass()
+        }
+        dock.glass = glass != null
+    }
+
+    private fun placeGlass() {
+        val g = glass ?: return
+        val d = dock.layoutParams as LayoutParams
+        val m = dp(DockGlass.MARGIN_DP)
+        g.layoutParams = LayoutParams(d.width + 2 * m, d.height + 2 * m, d.gravity).apply { bottomMargin = d.bottomMargin - m }
+    }
+
+    /** Fades in over the first [GLASS_FADE_DP] that slide behind the dock; between two tabs it blends. */
+    private fun glassStrength(): Float {
+        fun of(i: Int) = pages.getOrNull(i)?.let { ((it.contentBottom() - dock.top) / dp(GLASS_FADE_DP)).coerceIn(0f, 1f) } ?: 0f
+        val p = position.coerceIn(0f, TABS - 1f)
+        val left = p.toInt()
+        val part = p - left
+        return if (part == 0f) of(left) else of(left) * (1 - part) + of(left + 1) * part
     }
 
     fun refreshPeople() { (pages[1] as? PeopleScreen)?.fill() }
@@ -277,6 +391,9 @@ class AppShell(
     companion object {
         const val TABS = 4
         const val PREF_DOCK_B = "dock_b"
+        const val PREF_DOCK_GLASS = "dock_glass"
+        private const val GLASS_FADE_DP = 20
+        private const val SNACK_MS = 6000
         const val PREF_THEME = "theme" // 0 system, 1 light, 2 dark
     }
 }
