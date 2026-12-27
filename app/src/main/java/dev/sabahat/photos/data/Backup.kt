@@ -44,8 +44,8 @@ object Backup {
     enum class Problem { PASSWORD, NOT_A_BACKUP, NEWER, OTHER_MODEL, FAILED }
     class Failed(val problem: Problem) : Exception()
 
-    /** [faces] is -1 when the photo was not searched for faces. */
-    internal class Item(val size: Long, val hash: ByteArray, val faces: Int, val favourite: Boolean)
+    /** [faces] is -1 when the photo was not searched for faces; [finder] is the one that did (see [IndexDb]). */
+    internal class Item(val size: Long, val hash: ByteArray, val faces: Int, val favourite: Boolean, val finder: Int)
     internal class SavedFace(val item: Int, val x: Float, val y: Float, val w: Float, val h: Float, val score: Float, val px: Int, val person: Int, val look: ByteArray)
     internal class SavedPerson(val id: Int, val name: String, val relation: String, val cover: Int, val coverX: Float)
     internal class Move(val item: Int, val x: Float, val person: Int, val away: Int)
@@ -87,7 +87,7 @@ object Backup {
                     val id = ids[i] ?: return@forEachIndexed
                     if (item.faces < 0) return@forEachIndexed
                     d.delete("faces", "photo = $id", null)
-                    d.execSQL("UPDATE photos SET faces = ${item.faces}, tries = 0 WHERE id = $id")
+                    d.execSQL("UPDATE photos SET faces = ${item.faces}, finder = ${item.finder}, tries = 0 WHERE id = $id")
                 }
                 for (f in faces) if (ids[f.item] != null) d.insertOrThrow("faces", null, ContentValues().apply {
                     put("photo", ids[f.item]); put("x", f.x); put("y", f.y); put("w", f.w); put("h", f.h)
@@ -107,6 +107,7 @@ object Backup {
                 }
                 for (a in answers) pair(a)?.let { it.put("answer", a.value); d.insertOrThrow("answers", null, it) }
                 for (q in questions) pair(q)?.let { it.put("a", q.a); it.put("b", q.b); it.put("size", q.value); d.insertOrThrow("questions", null, it) }
+                if (items.any { it.finder < IndexDb.FINDER }) d.execSQL("INSERT INTO outdated VALUES(1)") // read again, then grouped again
                 d.setTransactionSuccessful()
             } finally { d.endTransaction() }
             Favourites(context).set(items.indices.filter { items[it].favourite }.mapNotNull { ids[it] }, true)
@@ -133,7 +134,8 @@ object Backup {
         try { DataInputStream(from).readFully(header) } catch (_: EOFException) { throw Failed(Problem.NOT_A_BACKUP) }
         if (!header.copyOf(MAGIC.size).contentEquals(MAGIC)) throw Failed(Problem.NOT_A_BACKUP)
         val head = DataInputStream(ByteArrayInputStream(header, MAGIC.size, HEADER - MAGIC.size))
-        if (head.readUnsignedByte() > VERSION) throw Failed(Problem.NEWER)
+        val version = head.readUnsignedByte()
+        if (version > VERSION) throw Failed(Problem.NEWER)
         val salt = ByteArray(SALT).also(head::readFully)
         val rounds = head.readInt()
         val nonce = ByteArray(NONCE).also(head::readFully)
@@ -141,7 +143,7 @@ object Backup {
         val plain = try {
             cipher(Cipher.DECRYPT_MODE, password, salt, rounds, nonce, header).doFinal(from.readBytes())
         } catch (_: AEADBadTagException) { throw Failed(Problem.PASSWORD) }
-        return DataInputStream(GZIPInputStream(ByteArrayInputStream(plain)).buffered()).use(::read)
+        return DataInputStream(GZIPInputStream(ByteArrayInputStream(plain)).buffered()).use { read(it, version) }
     }
 
     private fun cipher(mode: Int, password: CharArray, salt: ByteArray, rounds: Int, nonce: ByteArray, header: ByteArray): Cipher {
@@ -156,21 +158,21 @@ object Backup {
     private fun write(context: Context, out: DataOutputStream) = Indexer.alone { db ->
         val d = db.readableDatabase
         val loved = Favourites(context).newestFirst().toHashSet()
-        class Known(val id: Long, val size: Long, val faces: Int)
+        class Known(val id: Long, val size: Long, val faces: Int, val finder: Int)
         val known = ArrayList<Known>()
-        d.rawQuery("SELECT id, size, faces, video FROM photos WHERE trashed = 0 ORDER BY id", null).use { c ->
-            while (c.moveToNext()) if (c.getLong(0) in loved || c.getInt(3) == 0 && c.getInt(2) >= 0) known += Known(c.getLong(0), c.getLong(1), c.getInt(2))
+        d.rawQuery("SELECT id, size, faces, video, finder FROM photos WHERE trashed = 0 ORDER BY id", null).use { c ->
+            while (c.moveToNext()) if (c.getLong(0) in loved || c.getInt(3) == 0 && c.getInt(2) >= 0) known += Known(c.getLong(0), c.getLong(1), c.getInt(2), c.getInt(4))
         }
         val hashes = hashes(context, known.map { it.id to it.size })
         val saved = known.indices.filter { hashes[it] != null } // an unreadable file could not be found again
         val at = HashMap<Long, Int>()
         saved.forEachIndexed { i, k -> at[known[k].id] = i }
 
-        out.writeUTF(model())
+        out.writeUTF(FaceModel.MATCHER.checksum)
         out.writeLong(System.currentTimeMillis())
         out.writeUTF(settings(context).toString())
         out.writeInt(saved.size)
-        for (k in saved) known[k].let { out.writeLong(it.size); out.write(hashes[k]!!); out.writeInt(it.faces); out.writeBoolean(it.id in loved) }
+        for (k in saved) known[k].let { out.writeLong(it.size); out.write(hashes[k]!!); out.writeInt(it.faces); out.writeBoolean(it.id in loved); out.writeByte(it.finder) }
 
         /** Each row that [row] accepts, with a sign in front of it and one at the end. */
         fun rows(sql: String, row: (android.database.Cursor) -> (() -> Unit)?) {
@@ -203,15 +205,16 @@ object Backup {
         }
     }
 
-    private fun read(from: DataInputStream): Content {
-        if (from.readUTF() != model()) throw Failed(Problem.OTHER_MODEL)
+    private fun read(from: DataInputStream, version: Int): Content {
+        // Face descriptions only compare with those of the same matcher. Version 1 named the finder before it.
+        if (from.readUTF().substringAfter('+') != FaceModel.MATCHER.checksum) throw Failed(Problem.OTHER_MODEL)
         val made = from.readLong()
         val settings = JSONObject(from.readUTF())
         fun <T> rows(row: () -> T) = ArrayList<T>().apply { while (from.readBoolean()) add(row()) }
         fun pair() = Pair2(from.readInt(), from.readFloat(), from.readInt(), from.readFloat(), from.readInt(), from.readInt(), from.readInt())
         return Content(
             made, settings,
-            List(from.readInt()) { Item(from.readLong(), ByteArray(HASH).also(from::readFully), from.readInt(), from.readBoolean()) },
+            List(from.readInt()) { Item(from.readLong(), ByteArray(HASH).also(from::readFully), from.readInt(), from.readBoolean(), if (version == 1) 1 else from.readUnsignedByte()) },
             rows {
                 SavedFace(
                     from.readInt(), from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat(), from.readInt(), from.readInt(),
@@ -224,9 +227,6 @@ object Backup {
             rows { pair() },
         )
     }
-
-    /** Face descriptions only compare with those of the same models. */
-    private fun model() = FaceModel.entries.joinToString("+") { it.checksum }
 
     /** Half precision: half the size, and far finer than matching needs. */
     private fun halves(look: ByteArray): ByteArray {
@@ -294,7 +294,7 @@ object Backup {
     } catch (_: Exception) { null }
 
     private val MAGIC = "GALB".toByteArray()
-    private const val VERSION = 1
+    private const val VERSION = 2 // 2: which face finder looked at each photo
     private const val SALT = 16
     private const val NONCE = 12
     private const val HEADER = 4 + 1 + SALT + 4 + NONCE

@@ -26,11 +26,13 @@ class PeopleStore(private val db: IndexDb) {
     /** Group what is new. A few new faces join the people there are; many mean starting over. Blocking. */
     fun update() {
         val fresh = count("SELECT COUNT(*) FROM faces WHERE person < 0")
-        val outdated = count("SELECT COUNT(*) FROM outdated") > 0 // grouped by an older rule
+        // While photos are read again by a new face finder, everybody stays as they are; grouping waits for the last one.
+        val rereading = count("SELECT COUNT(*) FROM photos WHERE trashed = 0 AND tries < ${IndexDb.TRIES} AND faces >= 0 AND finder < ${IndexDb.FINDER}") > 0
+        val outdated = !rereading && count("SELECT COUNT(*) FROM outdated") > 0 // grouped by an older rule
         if (fresh == 0 && !outdated) return
         val started = System.currentTimeMillis()
         val grouped = count("SELECT COUNT(*) FROM faces WHERE person > 0")
-        if (outdated || grouped == 0 || fresh >= REGROUP_FROM) regroup() else assign()
+        if (outdated || grouped == 0 || fresh >= REGROUP_FROM && !rereading) regroup() else assign()
         if (outdated) write { it.execSQL("DELETE FROM outdated") }
         Log.i("Indexer", "grouped $fresh new faces in ${System.currentTimeMillis() - started} ms")
     }

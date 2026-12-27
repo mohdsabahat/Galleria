@@ -60,7 +60,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
 
     private fun openDay(s: OnThisDay.Slide) {
         val m = data?.today?.getOrNull(s.set) ?: return
-        shell.push(PhotoListScreen(shell, s.title, s.sub, m.ids))
+        shell.push(MixedListScreen(shell, s.title, s.sub, m.ids))
     }
 
     /** Up to [SLIDES] photos, spread evenly over each year. */
@@ -104,7 +104,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
         section(R.string.places, R.string.sample_data) { shell.push(PlacesScreen(shell)) }
         body.addView(strip(places.map { p ->
             tile(p.name, count(p.count), p.ids.last(), PLACE_DP, PLACE_DP) {
-                shell.push(PhotoListScreen(shell, p.name, context.getString(R.string.sample_data_after, count(p.count)), p.ids))
+                shell.push(MixedListScreen(shell, p.name, context.getString(R.string.sample_data_after, count(p.count)), p.ids))
             }
         }), body.lp(MATCH, WRAP))
 
@@ -142,7 +142,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     }, body.lp(MATCH, WRAP, start = 16, end = 4, top = 12))
 
     private fun kind(icon: Int, name: Int, ids: LongArray) {
-        if (ids.isNotEmpty()) row(icon, context.getString(name), "%,d".format(ids.size)) { shell.push(PhotoListScreen(shell, context.getString(name), context.countOf(ids.asList()), ids)) }
+        if (ids.isNotEmpty()) row(icon, context.getString(name), "%,d".format(ids.size)) { shell.push(MixedListScreen(shell, context.getString(name), context.countOf(ids.asList()), ids)) }
     }
 
     private fun row(icon: Int, name: String, value: String?, onClick: () -> Unit) = body.addView(context.row {
@@ -161,7 +161,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     private fun memoryCard(m: Collections.Memory): View {
         val title = m.day.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
         val sub = context.countOf(m.ids.asList())
-        return tile(title, sub, m.cover, 200, 260, large = true) { shell.push(PhotoListScreen(shell, title, sub, m.ids)) }
+        return tile(title, sub, m.cover, 200, 260, large = true) { shell.push(MixedListScreen(shell, title, sub, m.ids)) }
     }
 
     private fun tile(title: String, sub: String, id: Long, w: Int, h: Int, large: Boolean = false, onClick: () -> Unit) = FrameLayout(context).apply {
@@ -246,7 +246,7 @@ private fun albumRows(shell: AppShell, albums: List<Collections.Album>): View {
                         addView(c.secondary("%,d".format(a.ids.size)))
                         contentDescription = c.getString(R.string.name_and_count, a.name, count)
                         asButton()
-                        setOnClickListener { shell.push(PhotoListScreen(shell, a.name, count, a.ids)) }
+                        setOnClickListener { shell.push(MixedListScreen(shell, a.name, count, a.ids)) }
                     }, lp(0, WRAP, 1f, start = 4, end = 4))
                 }
                 repeat(perRow - some.size) { addView(View(c), lp(0, 1, 1f, start = 4, end = 4)) }

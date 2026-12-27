@@ -37,6 +37,8 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
     private val map = PanView(context)
     private val questions: View
     private val questionCount = context.label("", 15, bold = true)
+    private val questionAbout = context.secondary("")
+    private var missing = false // a model is not there: an update brought a new one, or it was deleted
     private val switch: View
     private var bubbles = shell.prefs.getBoolean("people_bubbles", true)
 
@@ -81,8 +83,10 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         switch.visibility = if (on) View.VISIBLE else View.GONE
         map.visibility = if (on && bubbles) View.VISIBLE else View.GONE
         scroll.visibility = if (on && bubbles) View.GONE else View.VISIBLE
-        questionCount.text = resources.getQuantityString(R.plurals.quick_questions, questionsLeft, questionsLeft)
-        questions.visibility = if (questionsLeft > 0) View.VISIBLE else View.GONE
+        missing = on && !FaceModel.ready(context)
+        questionCount.text = if (missing) context.getString(R.string.better_faces) else resources.getQuantityString(R.plurals.quick_questions, questionsLeft, questionsLeft)
+        questionAbout.setText(if (missing) R.string.better_faces_about else R.string.same_person_question)
+        questions.visibility = if (missing || on && questionsLeft > 0) View.VISIBLE else View.GONE
         placeInsets()
         header.setSubtitle(if (people.isEmpty()) "" else resources.getQuantityString(R.plurals.people_count, people.size, people.size))
         if (!on) { fillOptIn(); return }
@@ -108,11 +112,16 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         minimumHeight = dp(64)
         addView(context.column {
             addView(questionCount)
-            addView(context.secondary(context.getString(R.string.same_person_question)))
+            addView(questionAbout)
         }, lp(0, WRAP, 1f))
         addView(context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)))
         asButton()
-        setOnClickListener { shell.push(ReviewScreen(shell) { fill() }) }
+        setOnClickListener {
+            if (!missing) { shell.push(ReviewScreen(shell) { fill() }); return@setOnClickListener }
+            isEnabled = false
+            questionAbout.setText(R.string.downloading)
+            shell.downloadModels { isEnabled = true; fill() }
+        }
     }
 
     private fun open(p: Person) = shell.push(PersonScreen(shell, p) { fill() })

@@ -24,3 +24,4 @@ Thumbs.db
 *.tflite
 
 __pycache__/
+/models/

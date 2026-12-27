@@ -2,6 +2,13 @@
 
 One section per version, newest first, written for the people who use the app. The section of a version becomes the text of its GitHub release, so keep the `## x.y.z (date)` headings and plain `-` lists.
 
+## 0.8.0 (2026-12-28)
+- **Things might break in this version**: finding and grouping faces works in a new way. Make a backup first (Settings > Backup)
+- Finds many more faces, above all small, turned and partly covered ones, and mistakes fewer other things for faces
+- Your photos are read again once for this; names, answers and corrections stay. Open People to download the new face finder (0.2 MB)
+- Backups made with 0.7.0 can still be restored
+- Albums, memories and favourites with both photos and videos can show just one kind: All, Photos or Videos
+
 ## 0.7.0 (2026-12-28)
 - Back up people, names, corrections, favourites and settings to one file, locked with a password you choose
 - Restore that file here or on a new phone: your photos are recognised by their content. Photos themselves are not in the backup
