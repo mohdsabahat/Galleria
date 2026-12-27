@@ -27,6 +27,28 @@ class PhotoGridAdapter(
     /** Exact tile height, the same for every column, so grid positions can be computed. 0 = as high as wide. */
     var tileHeight = 0
 
+    /** While choosing photos: the [SquareImageView.mark] of each. */
+    var mark: ((id: Long) -> Int)? = null
+        private set
+
+    fun mark(rv: RecyclerView, of: ((id: Long) -> Int)?) {
+        mark = of
+        for (i in 0 until rv.childCount) (rv.getChildViewHolder(rv.getChildAt(i)) as Holder).let { if (it.id >= 0) show(it) }
+        notifyItemRangeChanged(0, itemCount, MARKS) // the cached ones too
+    }
+
+    private fun show(h: Holder) {
+        val m = mark?.invoke(h.id) ?: 0
+        h.view.mark = m
+        h.view.scaleX = if (m == 2) 0.86f else 1f
+        h.view.scaleY = h.view.scaleX
+        h.view.isSelected = m == 2
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: List<Any>) {
+        if (payloads.isEmpty()) onBindViewHolder(holder, position) else if (holder.id >= 0) show(holder)
+    }
+
     /** What a screen reader says for a photo. */
     var describe: ((index: Int) -> String)? = null
 
@@ -88,6 +110,7 @@ class PhotoGridAdapter(
         if (id == null) {
             holder.id = -1L
             v.video = false
+            v.mark = 0
             v.setImageDrawable(null)
             v.visibility = View.INVISIBLE
             return
@@ -96,6 +119,7 @@ class PhotoGridAdapter(
         v.video = id in Videos
         v.contentDescription = describe?.invoke(position - pad) ?: v.context.getString(R.string.photo_number, position - pad + 1)
         holder.id = id
+        show(holder)
         loader.binds.incrementAndGet()
         val bmp = loader.cached(id)
         if (bmp != null) {
@@ -114,6 +138,7 @@ class PhotoGridAdapter(
     }
 
     companion object {
+        private const val MARKS = "marks"
         fun padFor(count: Int, span: Int) = (span - count % span) % span
     }
 }

@@ -24,6 +24,7 @@ object Indexer {
     private const val TAG = "Indexer"
     private const val TOUCH_QUIET_MS = 2000L
     private const val PREF_PAUSED = "index_paused"
+    private const val GROUP_EVERY = 2000
     const val PREF_FACES = "face_grouping"
 
     private lateinit var app: Context
@@ -39,6 +40,11 @@ object Indexer {
 
     @Volatile private var touchedAt = 0L
 
+    lateinit var people: PeopleStore
+        private set
+    /** Called on the main thread when the grouping of faces has changed. */
+    var peopleListener: (() -> Unit)? = null
+
     /** Called on the main thread after each file and when the state changes. */
     var listener: (() -> Unit)? = null
     /** Average colours for the grid's empty tiles; called on the indexer's thread. */
@@ -49,6 +55,7 @@ object Indexer {
         if (::app.isInitialized) return
         app = context.applicationContext
         db = IndexDb(app)
+        people = PeopleStore(db)
     }
 
     private val prefs get() = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
@@ -123,6 +130,8 @@ object Indexer {
                 if (!faces) { reader?.close(); reader = null }
                 val next = db.next(faces, mayLocate())
                 if (next == null) {
+                    reader?.close(); reader = null
+                    if (faces) group()
                     synchronized(lock) {
                         if (stale) return@synchronized
                         job?.let { main.post(it) }
@@ -147,6 +156,7 @@ object Indexer {
                 busyMs += SystemClock.elapsedRealtime() - from
                 if (++files % 100 == 0) Log.i(TAG, report())
                 notifyChanged()
+                if (files % GROUP_EVERY == 0 && faces) group() // the first run is long: people show up on the way
             }
         } catch (e: Throwable) {
             Log.e(TAG, "stopped", e) // tried again the next time the app is opened
@@ -157,6 +167,11 @@ object Indexer {
             synchronized(lock) { if (thread === Thread.currentThread()) thread = null }
             notifyChanged()
         }
+    }
+
+    private fun group() {
+        people.update()
+        main.post { peopleListener?.invoke() }
     }
 
     private val tell = Runnable { listener?.invoke() }

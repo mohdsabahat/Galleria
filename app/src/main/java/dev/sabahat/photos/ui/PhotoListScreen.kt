@@ -12,8 +12,9 @@ import dev.sabahat.photos.ui.settings.SettingsScreen
 /** Pushed grid of some photos: a person, a place. [chips] is an optional row under the header. */
 open class PhotoListScreen(protected val shell: AppShell, title: String, subtitle: String, ids: LongArray) : Screen(shell.context) {
     protected val header = HeaderOverlay(context, title, onPhotos = false, onBack = { shell.pop() }).apply { setSubtitle(subtitle) }
-    private val rv = photoGrid(shell)
-    private var shown = ids
+    protected val rv = photoGrid(shell)
+    protected var shown = ids
+        private set
     protected var chips: View? = null
         set(value) { field = value; value?.let { addView(it, LayoutParams(MATCH, WRAP)) } }
 
@@ -26,7 +27,10 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
     }
 
-    protected fun show(ids: LongArray) { shown = ids; rv.showPhotos(shell, ids) }
+    protected fun show(ids: LongArray) { shown = ids; rv.showPhotos(shell, ids, ::tap) }
+
+    /** True when the tap was used here, so the photo does not open. */
+    protected open fun tap(id: Long) = false
 
     override fun onTrashChanged(restored: Long?) {
         val place = rv.layoutManager?.onSaveInstanceState()
@@ -65,9 +69,9 @@ fun photoGrid(shell: AppShell): RecyclerView {
     }
 }
 
-fun RecyclerView.showPhotos(shell: AppShell, all: LongArray) {
+fun RecyclerView.showPhotos(shell: AppShell, all: LongArray, tap: (Long) -> Boolean = { false }) {
     val ids = all.filterNot(shell::isTrashed).toLongArray()
     lateinit var photos: PhotoGridAdapter
-    photos = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { shell.openViewer(ids, it, photos.tiles(this)) }
+    photos = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { if (!tap(ids[it])) shell.openViewer(ids, it, photos.tiles(this)) }
     adapter = photos
 }

@@ -14,10 +14,13 @@ import android.widget.TextView
 import android.widget.ScrollView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.ml.FaceModel
-import dev.sabahat.photos.data.Samples.Person
+import dev.sabahat.photos.data.FaceCrops
+import dev.sabahat.photos.data.Indexer
+import dev.sabahat.photos.data.Person
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.grid.HeaderOverlay
 import dev.sabahat.photos.ui.settings.SettingsScreen
+import java.util.concurrent.Executors
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -33,6 +36,7 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
     private val scroll = ScrollView(context).apply { clipToPadding = false; isFillViewport = true; addView(body, LayoutParams(MATCH, WRAP)) }
     private val map = PanView(context)
     private val questions: View
+    private val questionCount = context.label("", 15, bold = true)
     private val switch: View
     private var bubbles = shell.prefs.getBoolean("people_bubbles", true)
 
@@ -49,26 +53,52 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
         questions = questionCard()
         addView(questions, fp(MATCH, WRAP, start = 16, end = 16))
+        Indexer.peopleListener = { fill() }
         fill()
     }
 
-    /** Rebuild; also called after the grouping switch or a person's name changed. */
+    override fun onTrashChanged(restored: Long?) = fill()
+
+    /**
+     * Rebuild; also called after the grouping switch, a person's name or the grouping itself changed. The index is
+     * read off the main thread: with thousands of faces that takes long enough to drop frames.
+     */
     fun fill() {
+        val asked = ++latest
+        if (!shell.prefs.getBoolean(PREF_GROUPING, false)) { show(false, emptyList(), 0); return }
+        reader.execute {
+            val people = Indexer.people.people()
+            val questions = Indexer.people.questions().size
+            post { if (asked == latest) show(true, people, questions) }
+        }
+    }
+
+    private var latest = 0
+
+    private fun show(on: Boolean, people: List<Person>, questionsLeft: Int) {
         body.removeAllViews()
         map.removeAllViews()
-        val on = shell.prefs.getBoolean(PREF_GROUPING, false)
         switch.visibility = if (on) View.VISIBLE else View.GONE
         map.visibility = if (on && bubbles) View.VISIBLE else View.GONE
         scroll.visibility = if (on && bubbles) View.GONE else View.VISIBLE
-        questions.visibility = if (on) View.VISIBLE else View.GONE
+        questionCount.text = resources.getQuantityString(R.plurals.quick_questions, questionsLeft, questionsLeft)
+        questions.visibility = if (questionsLeft > 0) View.VISIBLE else View.GONE
         placeInsets()
-        header.setSubtitle(if (on) context.getString(R.string.sample_data) else "")
+        header.setSubtitle(if (people.isEmpty()) "" else resources.getQuantityString(R.plurals.people_count, people.size, people.size))
         if (!on) { fillOptIn(); return }
+        if (people.isEmpty()) {
+            map.visibility = View.GONE
+            scroll.visibility = View.VISIBLE
+            switch.visibility = View.GONE
+            body.addView(context.secondary(context.getString(R.string.no_people_yet), 15).apply { gravity = Gravity.CENTER; setPadding(dp(32), dp(48), dp(32), 0) }, body.lp(MATCH, WRAP))
+            return
+        }
         (switch as ImageView).setImageResource(if (bubbles) R.drawable.ic_cards else R.drawable.ic_bubbles)
         switch.contentDescription = context.getString(if (bubbles) R.string.show_as_grid else R.string.show_as_bubbles)
 
-        val people = shell.samples.people
-        if (bubbles) { map.addView(BubbleCloud(shell, people, map, ::open)) } else fillCards(people)
+        // The cloud holds the most photographed (and everybody with a name); the grid holds everybody.
+        if (bubbles) map.addView(BubbleCloud(shell, people.filterIndexed { i, p -> i < IN_CLOUD || p.name.isNotEmpty() }, map, ::open))
+        else fillCards(people)
     }
 
     /** Floats over the bubbles and cards. */
@@ -77,12 +107,12 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         setPadding(dp(16), dp(10), dp(12), dp(10))
         minimumHeight = dp(64)
         addView(context.column {
-            addView(context.label(resources.getQuantityString(R.plurals.quick_questions, 4, 4), 15, bold = true))
+            addView(questionCount)
             addView(context.secondary(context.getString(R.string.same_person_question)))
         }, lp(0, WRAP, 1f))
         addView(context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)))
         asButton()
-        setOnClickListener { shell.push(ReviewScreen(shell)) }
+        setOnClickListener { shell.push(ReviewScreen(shell) { fill() }) }
     }
 
     private fun open(p: Person) = shell.push(PersonScreen(shell, p) { fill() })
@@ -98,12 +128,12 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
                             scaleType = ImageView.ScaleType.CENTER_CROP
                             setBackgroundColor(context.getColor(R.color.surface))
                             clipRound(12)
-                            shell.loader.into(this, p.ids.last(), dp(120))
+                            p.cover?.let { FaceCrops.into(this, it) }
                         }
                         addView(photo, lp(MATCH, 140))
-                        addView(context.label(p.name, 14, bold = true).singleLine(), lp(WRAP, WRAP, top = 6))
+                        addView(context.label(context.nameOf(p), 14, bold = true).singleLine(), lp(WRAP, WRAP, top = 6))
                         addView(context.secondary(resources.getQuantityString(R.plurals.photo_count, p.count, p.count)).singleLine())
-                        contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
+                        contentDescription = context.getString(R.string.name_and_count, context.nameOf(p), resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
                         asButton()
                         setOnClickListener { open(p) }
                     }, lp(0, WRAP, 1f, start = 4, end = 4))
@@ -159,7 +189,11 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         requestLayout()
     }
 
-    companion object { const val PREF_GROUPING = "face_grouping" }
+    companion object {
+        private val reader = Executors.newSingleThreadExecutor()
+        const val PREF_GROUPING = "face_grouping"
+        private const val IN_CLOUD = 40
+    }
 }
 
 /**
@@ -192,13 +226,13 @@ class BubbleCloud(shell: AppShell, everybody: List<Person>, private val frame: P
                     setBackgroundColor(context.getColor(R.color.surface))
                     clipCircle()
                     foreground = context.ripple(null, 90)
-                    shell.loader.into(this, p.ids.last(), size)
+                    p.cover?.let { FaceCrops.into(this, it) }
                 }, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
                 addView(context.column {
-                    addView(context.label(p.name, if (i == 0) 15 else 13, bold = true).singleLine().apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP))
+                    addView(context.label(context.nameOf(p), if (i == 0) 15 else 13, bold = true).singleLine().apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP))
                     if (i == 0) addView(context.secondary(resources.getQuantityString(R.plurals.photo_count, p.count, p.count), 12).singleLine().apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP))
                 }, FrameLayout.LayoutParams(MATCH, labelH(i), Gravity.BOTTOM))
-                contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
+                contentDescription = context.getString(R.string.name_and_count, context.nameOf(p), resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
                 asButton()
                 setOnClickListener { onOpen(p) }
             })
