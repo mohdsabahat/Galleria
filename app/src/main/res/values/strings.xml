@@ -71,7 +71,7 @@
     <string name="item_remove">%1$s, remove</string>
     <string name="dates">Dates</string>
     <string name="types">Types</string>
-    <string name="search_hint">Search people, places, dates</string>
+    <string name="search_hint">Search people, dates, types</string>
     <string name="clear">Clear</string>
     <string name="recent_searches">Recent searches</string>
     <string name="clear_all">Clear all</string>
@@ -94,7 +94,7 @@
     <string name="folder">Folder</string>
     <string name="place">Place</string>
     <string name="comes_with_places">Comes with Places</string>
-    <string name="comes_with_people">Comes with People</string>
+    <string name="nobody_found">No one recognised</string>
     <string name="keep_one">Keep one, delete the rest</string>
     <string name="trash_note">Deleted copies go to Android\'s trash. Android asks you to confirm first.</string>
     <string name="copies_differ">These files are not all identical, so nothing was deleted</string>
@@ -184,6 +184,9 @@
     <string name="albums">Albums</string>
     <string name="favourites">Favourites</string>
     <string name="videos">Videos</string>
+    <string name="all_photos">Photos</string>
+    <string name="no_matches">Nothing matches all of these.</string>
+    <string name="nobody_named">Name people on the People tab to search for them.</string>
     <string name="screenshots">Screenshots</string>
     <string name="see_all">See all</string>
     <string name="see_all_of">See all: %1$s</string>
@@ -266,8 +269,8 @@
         <item quantity="other">%d quick questions</item>
     </plurals>
     <plurals name="matches">
-        <item quantity="one">%d photo matches all of these · sample data</item>
-        <item quantity="other">%d photos match all of these · sample data</item>
+        <item quantity="one">%d photo matches all of these</item>
+        <item quantity="other">%d photos match all of these</item>
     </plurals>
     <plurals name="copies">
         <item quantity="one">%d exact copy</item>
@@ -311,9 +314,7 @@
     </string-array>
     <string-array name="photo_types">
         <item>Screenshots</item>
-        <item>Selfies</item>
         <item>Videos</item>
-        <item>Nature</item>
         <item>Favourites</item>
     </string-array>
     <string-array name="themes">

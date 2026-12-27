@@ -43,6 +43,9 @@ import dev.sabahat.photos.data.PhotoDetails
 import dev.sabahat.photos.data.PhotoFiles
 import dev.sabahat.photos.data.PrivacyCheck
 import dev.sabahat.photos.data.Videos
+import dev.sabahat.photos.data.FaceCrops
+import dev.sabahat.photos.data.Indexer
+import dev.sabahat.photos.ui.people.PersonScreen
 import dev.sabahat.photos.data.photoUri
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.grid.HeaderOverlay
@@ -652,7 +655,7 @@ class ViewerScreen(
             line(context.getString(R.string.size), context.getString(R.string.size_and_pixels, d.size, d.pixels))
             line(context.getString(R.string.folder), d.folder)
             line(context.getString(R.string.place), context.getString(R.string.comes_with_places))
-            line(context.getString(R.string.people), context.getString(R.string.comes_with_people))
+            showPeople(this, ids[index])
             if (inTrash) return@Sheet
             addView(View(context).apply { setBackgroundColor(context.getColor(R.color.dock_outline)) }, lp(MATCH, 1, top = 16, bottom = 4))
             addView(context.row {
@@ -679,6 +682,36 @@ class ViewerScreen(
                 repeat(4 - apps.size) { addView(View(context), lp(0, 1, 1f)) }
             }, lp(MATCH, WRAP, start = 8, end = 8))
         })
+    }
+
+    /** The faces grouped as somebody in this photo, each with a name; tap for all of that person's photos. */
+    private fun showPeople(sheet: LinearLayout, id: Long) {
+        val found = Indexer.people.inPhoto(id)
+        sheet.addView(context.secondary(context.getString(R.string.people), 12), sheet.lp(MATCH, WRAP, start = 20, end = 20, top = 10))
+        if (found.isEmpty()) {
+            sheet.addView(context.label(context.getString(R.string.nobody_found), 15), sheet.lp(MATCH, WRAP, start = 20, end = 20))
+            return
+        }
+        sheet.addView(context.chipRow(found.map { p ->
+            val name = p.name.ifEmpty { context.getString(R.string.unnamed) }
+            context.column {
+                gravity = Gravity.CENTER_HORIZONTAL
+                addView(ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(context.getColor(R.color.surface))
+                    clipCircle()
+                    FaceCrops.into(this, p.face)
+                }, lp(56, 56))
+                addView(context.label(name, 13).apply { gravity = Gravity.CENTER }.singleLine(), lp(72, WRAP, top = 4))
+                contentDescription = name
+                asButton()
+                setOnClickListener {
+                    val person = Indexer.people.people().firstOrNull { it.id == p.person } ?: return@setOnClickListener
+                    shell.pop() // the sheet
+                    shell.push(PersonScreen(shell, person) { shell.refreshPeople() })
+                }
+            }
+        }, sideDp = 20), sheet.lp(MATCH, WRAP, top = 6))
     }
 
     override fun onInsets(top: Int, bottom: Int) {

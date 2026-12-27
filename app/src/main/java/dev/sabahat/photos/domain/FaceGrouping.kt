@@ -30,7 +30,7 @@ object FaceGrouping {
     private const val ASK_SIM = 0.45f
     private const val ASSIGN_SIM = 0.55f
     private const val ASSIGN_MARGIN = 0.05f
-    private const val ASSIGN_SCORE = 0.5f
+    const val ASSIGN_SCORE = 0.6f // below this the detector is often wrong: hands, cloth (D-74)
     const val MIN_CLUSTER = 3
 
     private class Group(val faces: MutableList<Int>, val sum: FloatArray) {

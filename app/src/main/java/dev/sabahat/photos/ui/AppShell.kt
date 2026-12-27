@@ -266,11 +266,12 @@ class AppShell(
         return true
     }
 
-    /** Only the library and the collections follow changes; screens already open keep the list they were opened with. */
+    /** Only the library, the collections and search follow changes; screens already open keep the list they were opened with. */
     fun updatePhotos(next: Photos) {
         photos = next
         pages[0]?.onPhotos(next, visible = tab == 0 && stack.isEmpty())
         pages[1]?.onPhotos(next, visible = tab == 1 && stack.isEmpty())
+        pages[3]?.onPhotos(next, visible = tab == 3 && stack.isEmpty())
     }
 
     /** With [tiles] the photo grows out of its tile and shrinks back into it. */

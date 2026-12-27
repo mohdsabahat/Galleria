@@ -10,7 +10,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 /** What the Collections tab shows. Everything comes from MediaStore; lists are newest first, memories oldest first. */
-class Collections(val memories: List<Memory>, val screenshots: LongArray, val videos: LongArray, val albums: List<Album>, val all: Set<Long>) {
+class Collections(val memories: List<Memory>, val photos: LongArray, val screenshots: LongArray, val videos: LongArray, val albums: List<Album>, val all: Set<Long>) {
     class Album(val name: String, val ids: LongArray)
 
     /** [yearsAgo] 0: a whole month, [day] is its first day. */
@@ -29,6 +29,7 @@ class Collections(val memories: List<Memory>, val screenshots: LongArray, val vi
             val shots = rows.filter { it.path.contains("Screenshots/", ignoreCase = true) }
             Collections(
                 memories(rows.filter { it.path.startsWith("DCIM/", ignoreCase = true) && !it.path.contains("Screenshots/", ignoreCase = true) }, today),
+                rows.map { it.id }.toLongArray(),
                 shots.map { it.id }.toLongArray(),
                 clips,
                 albums(rows),
