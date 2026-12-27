@@ -123,14 +123,17 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
     }
 }
 
-/** Placeholder map: a plain latitude/longitude grid with a pin per place. The offline outline comes with M3.2. */
+/**
+ * A pin per place over a [StreetPattern]: it only looks like a map, the streets are not real ones. The pins sit where
+ * they are relative to each other. A real offline outline is deferred.
+ */
 class MapView(context: Context, private val places: List<Place>, private val onPick: (Place) -> Unit) : View(context) {
     var selected: Place? = null
         set(value) { field = value; invalidate() }
     var topInset = 0
     var bottomInset = 0
 
-    private val line = Paint().apply { color = context.getColor(R.color.map_line); strokeWidth = dp(1).toFloat() }
+    private val streets = StreetPattern(context)
     private val pin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.text_secondary) }
     private val pinOn = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.text) }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.surface); style = Paint.Style.STROKE; strokeWidth = dp(2).toFloat() }
@@ -147,9 +150,10 @@ class MapView(context: Context, private val places: List<Place>, private val onP
     private fun x(lon: Double) = (width / 2 + (lon - midLon) * scale()).toFloat()
     private fun y(lat: Double) = (topInset + (height - topInset - bottomInset) / 2 - (lat - midLat) * scale()).toFloat()
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = streets.layOut(w, h)
+
     override fun onDraw(c: Canvas) {
-        for (deg in -180..180 step 5) x(deg.toDouble()).let { if (it in 0f..width.toFloat()) c.drawLine(it, 0f, it, height.toFloat(), line) }
-        for (deg in -90..90 step 5) y(deg.toDouble()).let { if (it in 0f..height.toFloat()) c.drawLine(0f, it, width.toFloat(), it, line) }
+        streets.draw(c)
         for (p in places) if (p !== selected) dot(c, p, 5, pin)
         selected?.let { dot(c, it, 9, pinOn) }
     }

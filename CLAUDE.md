@@ -10,6 +10,7 @@ Tiny, fast, offline Android photo gallery (faces, places, text search). Personal
 5. The native screens on `main` are the approved design (2026-12-27); `design/prototype.html` is for behaviour only.
 6. App name lives in one string resource; package ID must not contain the name.
 7. Any file the app saves goes to `Pictures/<app name>` through `AppFolder.save` (`data/CleanCopy.kt`), never anywhere else.
+8. Every merge to main raises `versionName` in `app/build.gradle.kts` (minor for a feature, patch for a fix). `tools/check-version.sh` checks it, before a push and in CI.
 
 ## Stack
 Kotlin, Android Views + RecyclerView, MediaStore, minSdk 29. No Rust.

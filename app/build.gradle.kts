@@ -12,8 +12,10 @@ android {
         applicationId = "dev.sabahat.photos"
         minSdk = 29
         targetSdk = 35
-        versionCode = (findProperty("versionCodeOverride") as String?)?.toInt() ?: 1
-        versionName = "0.1.0"
+        // Raised with every merge to main (tools/check-version.sh). The code follows from the name, so local and
+        // GitHub builds of one version install over each other.
+        versionName = "0.2.0"
+        versionCode = versionName!!.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
         // Sideloaded to a Redmi Note 13 Pro (arm64) only: keeps native libs small.
         ndk { abiFilters += "arm64-v8a" }
     }
