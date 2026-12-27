@@ -25,6 +25,7 @@ import dev.sabahat.photos.data.Indexer
 import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.data.Samples
 import dev.sabahat.photos.data.ThumbnailLoader
+import dev.sabahat.photos.ml.FaceModel
 import dev.sabahat.photos.ui.collections.CollectionsScreen
 import dev.sabahat.photos.ui.dock.DockGlass
 import dev.sabahat.photos.ui.dock.DockView
@@ -391,6 +392,31 @@ class AppShell(
         val left = p.toInt()
         val part = p - left
         return if (part == 0f) of(left) else of(left) * (1 - part) + of(left + 1) * part
+    }
+
+    // ---------------------------------------------------------------- face models
+
+    /** Downloads what is missing, then tells [done] on the main thread whether everything is there. */
+    fun downloadModels(models: List<FaceModel> = FaceModel.entries, done: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        Thread {
+            val ok = models.all { it.download(app) }
+            post {
+                if (!ok) toast(R.string.download_failed)
+                Indexer.poke()
+                done(ok)
+            }
+        }.start()
+    }
+
+    /** The owner has agreed to face grouping: fetch the models if need be, and only then switch it on. */
+    fun turnOnFaces(done: (Boolean) -> Unit) = downloadModels { ok ->
+        if (ok) {
+            prefs.edit().putBoolean(PeopleScreen.PREF_GROUPING, true).apply()
+            Indexer.poke()
+            refreshPeople()
+        }
+        done(ok)
     }
 
     fun refreshPeople() { (pages[2] as? PeopleScreen)?.fill() }

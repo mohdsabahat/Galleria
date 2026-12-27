@@ -116,7 +116,9 @@
     <string name="installed">Installed</string>
     <string name="not_installed">Not installed</string>
     <string name="off">Off</string>
-    <string name="load_item">Load %1$s from a file</string>
+    <string name="download_and_turn_on">Download and turn on</string>
+    <string name="downloading">Downloading…</string>
+    <string name="download_failed">The download failed. Check the connection and try again.</string>
     <string name="model_loaded">%1$s loaded</string>
     <string name="not_a_model">This is not one of the face models</string>
     <string name="clear_cache">Clear cache</string>
@@ -202,7 +204,7 @@
     <string name="time_per_face">Time per face</string>
     <string name="load_file">Load file</string>
     <string name="new_model_note">A new matching model means scanning every face again.</string>
-    <string name="works_offline">Works offline. Photos, faces and places never leave this phone.</string>
+    <string name="works_offline">Works offline. Photos, faces and places never leave this phone. It goes online only to download the face models, when you ask.</string>
     <string name="made_with">Made with</string>
     <string name="non_commercial">Non-commercial</string>
     <string name="finds_faces">Finds faces</string>

@@ -3,11 +3,14 @@ package dev.sabahat.photos.ml
 import android.content.Context
 import java.io.File
 import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 
 /**
- * The two face models. They are data, not part of the APK: a file is taken in only when its SHA-256 is one of these
- * (D-07, D-13). Until there is an address to download them from, they come from a file ("Load file").
+ * The two face models. They are data, not part of the APK: downloaded once from the `models` branch of the app's
+ * repository when the owner asks, or loaded from a file. Either way a file is taken in only when its SHA-256 is one
+ * of these (D-07, D-13). This is the only time the app goes online.
  */
 enum class FaceModel(val title: String, val fileName: String, val bytes: Long, private val sha256: String) {
     FINDER("BlazeFace", "blaze_face_short_range.tflite", 229_746L, "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f"),
@@ -20,10 +23,24 @@ enum class FaceModel(val title: String, val fileName: String, val bytes: Long, p
 
     fun delete(context: Context) { file(context).delete() }
 
+    /** True when the model is in place afterwards. Blocking. */
+    fun download(context: Context) = installed(context) || take(context) {
+        (URL(SOURCE + fileName).openConnection() as HttpURLConnection).run {
+            connectTimeout = TIMEOUT_MS
+            readTimeout = TIMEOUT_MS
+            inputStream
+        }
+    } == this
+
     companion object {
         fun ready(context: Context) = entries.all { it.installed(context) }
 
+        /** A fixed commit: what is there never changes. */
+        private const val SOURCE = "https://raw.githubusercontent.com/mohdsabahat/Galleria/add4f52d4f6baed9e83d42e1e446e8df6d96d3fa/"
+        private const val TIMEOUT_MS = 20_000
+
         /** Keep the file behind [open] if it is one of the models; null when it is not. Blocking. */
+        @Synchronized
         fun take(context: Context, open: () -> InputStream?): FaceModel? {
             val dir = File(context.filesDir, "models").apply { mkdirs() }
             val part = File(dir, "incoming")
