@@ -1,0 +1,237 @@
+package dev.sabahat.photos.ui.people
+
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import dev.sabahat.photos.R
+import dev.sabahat.photos.data.Samples.Person
+import dev.sabahat.photos.ui.*
+import dev.sabahat.photos.ui.grid.HeaderOverlay
+import dev.sabahat.photos.ui.settings.SettingsScreen
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** People tab: bubbles or small cards (remembered), the review card, and the opt-in page when grouping is off. */
+class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
+    private val header = HeaderOverlay(context, "People", onPhotos = false)
+    private val body = context.column {}
+    private val scroll = ScrollView(context).apply { clipToPadding = false; isFillViewport = true; addView(body, LayoutParams(MATCH, WRAP)) }
+    private val map = PanView(context)
+    private val questions: View
+    private val switch: View
+    private var bubbles = shell.prefs.getBoolean("people_bubbles", true)
+
+    init {
+        setBackgroundColor(context.getColor(R.color.background))
+        addView(scroll, LayoutParams(MATCH, MATCH))
+        addView(map, LayoutParams(MATCH, MATCH))
+        addView(header, LayoutParams(MATCH, WRAP))
+        switch = header.addAction(R.drawable.ic_cards, "Show as grid") {
+            bubbles = !bubbles
+            shell.prefs.edit().putBoolean("people_bubbles", bubbles).apply()
+            fill()
+        }
+        header.addAction(R.drawable.ic_settings, "Settings") { shell.push(SettingsScreen(shell)) }
+        questions = questionCard()
+        addView(questions, fp(MATCH, WRAP, start = 16, end = 16))
+        fill()
+    }
+
+    /** Rebuild; also called after the grouping switch or a person's name changed. */
+    fun fill() {
+        body.removeAllViews()
+        map.removeAllViews()
+        val on = shell.prefs.getBoolean(PREF_GROUPING, true)
+        switch.visibility = if (on) View.VISIBLE else View.GONE
+        map.visibility = if (on && bubbles) View.VISIBLE else View.GONE
+        scroll.visibility = if (on && bubbles) View.GONE else View.VISIBLE
+        questions.visibility = if (on) View.VISIBLE else View.GONE
+        placeInsets()
+        header.setSubtitle(if (on) "Sample data" else "")
+        if (!on) { fillOptIn(); return }
+        (switch as ImageView).setImageResource(if (bubbles) R.drawable.ic_cards else R.drawable.ic_bubbles)
+        switch.contentDescription = if (bubbles) "Show as grid" else "Show as bubbles"
+
+        val people = shell.samples.people
+        if (bubbles) { map.addView(BubbleCloud(shell, people, map, ::open)) } else fillCards(people)
+    }
+
+    /** Floats over the bubbles and cards. */
+    private fun questionCard() = context.row {
+        background = context.ripple(context.rounded(context.getColor(R.color.surface), 16), 16)
+        setPadding(dp(16), dp(10), dp(12), dp(10))
+        minimumHeight = dp(64)
+        addView(context.column {
+            addView(context.label("4 quick questions", 15, bold = true))
+            addView(context.secondary("Are these the same person?"))
+        }, lp(0, WRAP, 1f))
+        addView(context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)))
+        asButton()
+        setOnClickListener { shell.push(ReviewScreen(shell)) }
+    }
+
+    private fun open(p: Person) = shell.push(PersonScreen(shell, p) { fill() })
+
+    private fun fillCards(people: List<Person>) {
+        val perRow = max(3, resources.configuration.screenWidthDp / 140)
+        people.chunked(perRow).forEach { rowPeople ->
+            body.addView(LinearLayout(context).apply {
+                rowPeople.forEach { p ->
+                    addView(context.column {
+                        background = context.ripple(null, 12)
+                        val photo = ImageView(context).apply {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            setBackgroundColor(context.getColor(R.color.surface))
+                            clipRound(12)
+                            shell.loader.into(this, p.ids.last(), dp(120))
+                        }
+                        addView(photo, lp(MATCH, 140))
+                        addView(context.label(p.name, 14, bold = true).singleLine(), lp(WRAP, WRAP, top = 6))
+                        addView(context.secondary("${p.count} photos").singleLine())
+                        contentDescription = "${p.name}, ${p.count} photos"
+                        asButton()
+                        setOnClickListener { open(p) }
+                    }, lp(0, WRAP, 1f, start = 4, end = 4))
+                }
+                repeat(perRow - rowPeople.size) { addView(View(context), lp(0, 1, 1f, start = 4, end = 4)) }
+            }, body.lp(MATCH, WRAP, start = 12, end = 12, bottom = 16))
+        }
+    }
+
+    private fun fillOptIn() {
+        body.addView(context.column {
+            gravity = Gravity.CENTER
+            setPadding(dp(32), dp(48), dp(32), dp(48))
+            addView(context.icon(R.drawable.ic_people), lp(48, 48))
+            addView(context.label("Group photos by face", 20, bold = true).apply { gravity = Gravity.CENTER }, lp(WRAP, WRAP, top = 12))
+            addView(context.secondary("Finds the people in your photos so you can name them and search for them. Everything stays on this phone.", 15).apply { gravity = Gravity.CENTER }, lp(WRAP, WRAP, top = 8, bottom = 24))
+            addView(context.button("Turn on") { shell.prefs.edit().putBoolean(PREF_GROUPING, true).apply(); fill() })
+            addView(context.secondary("Needs a one-time 2.5 MB download", 13), lp(WRAP, WRAP, top = 12))
+        }, LinearLayout.LayoutParams(MATCH, 0, 1f))
+    }
+
+    private var top = 0
+    private var bottom = 0
+
+    override fun onInsets(top: Int, bottom: Int) {
+        this.top = top
+        this.bottom = bottom
+        placeInsets()
+    }
+
+    private fun placeInsets() {
+        val card = if (questions.visibility == View.VISIBLE) dp(80) else 0
+        val headerBottom = top + dp(HeaderOverlay.CONTENT_DP)
+        header.setTopInset(top, card)
+        (questions.layoutParams as LayoutParams).topMargin = headerBottom + dp(4)
+        scroll.setPadding(0, headerBottom + card, 0, bottom + dp(8))
+        val mapTop = headerBottom + card
+        val mapBottom = bottom + dp(8)
+        if (map.insetTop != mapTop || map.insetBottom != mapBottom) {
+            map.insetTop = mapTop
+            map.insetBottom = mapBottom
+            map.recentre() // otherwise stay where the owner left it
+        }
+        requestLayout()
+    }
+
+    companion object { const val PREF_GROUPING = "face_grouping" }
+}
+
+/**
+ * Packed circles: most photographed person largest and central, diameter grows with the square root of the count.
+ * As wide as the screen when everybody fits on it. Otherwise wider as well as higher, in the shape of the screen,
+ * so nobody is far from the middle; [frame] then lets it be dragged in every direction.
+ */
+class BubbleCloud(shell: AppShell, private val people: List<Person>, private val frame: PanView, onOpen: (Person) -> Unit) : ViewGroup(shell.context) {
+    private class Spot(val x: Float, val y: Float, val r: Float)
+
+    private val labelH = dp(20)
+    private var spots = emptyList<Spot>()
+    private val biggest = people.maxOf { it.count }
+
+    init {
+        people.forEach { p ->
+            val size = diameter(p).toInt()
+            addView(FrameLayout(context).apply {
+                addView(ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(context.getColor(R.color.surface))
+                    clipCircle()
+                    foreground = context.ripple(null, 90)
+                    shell.loader.into(this, p.ids.last(), size)
+                }, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+                addView(context.label(p.name, 13, bold = true).singleLine().apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+                contentDescription = "${p.name}, ${p.count} photos"
+                asButton()
+                setOnClickListener { onOpen(p) }
+            })
+        }
+    }
+
+    private fun diameter(p: Person) = dp(168) * sqrt(p.count / biggest.toFloat()).coerceAtLeast(64f / 168f)
+
+    /** Walk outwards on a spiral from the centre until the circle fits between the ones already placed. */
+    private fun pack(width: Int): List<Spot> {
+        val placed = ArrayList<Spot>()
+        val gap = dp(2)
+        for (p in people) {
+            val r = diameter(p) / 2 + labelH / 2f + gap // room for the name underneath
+            var angle = 0f
+            while (true) {
+                val dist = angle * dp(2)
+                val x = cos(angle) * dist
+                val y = sin(angle) * dist
+                val fits = x - r >= -width / 2f && x + r <= width / 2f
+                if (fits && placed.none { hypot(it.x - x, it.y - y) < it.r + r }) { placed += Spot(x, y, r); break }
+                angle += 0.12f
+                if (angle > 400f) { placed += Spot(0f, (placed.maxOfOrNull { it.y + it.r } ?: 0f) + r, r); break }
+            }
+        }
+        val top = placed.minOf { it.y - it.r }
+        return placed.map { Spot(it.x + width / 2f, it.y - top, it.r) }
+    }
+
+    private var packedFor = 0L
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val screenW = frame.measuredWidth
+        val screenH = (frame.measuredHeight - frame.insetTop - frame.insetBottom).coerceAtLeast(dp(200))
+        if (screenW == 0) { setMeasuredDimension(0, 0); return }
+        val key = screenW.toLong() shl 32 or screenH.toLong()
+        if (key != packedFor) {
+            packedFor = key
+            packedW = screenW
+            spots = pack(packedW)
+            while (packedH() > screenH * (packedW / screenW.toFloat()) && packedW < screenW * 4) {
+                packedW = packedW * 5 / 4
+                spots = pack(packedW)
+            }
+        }
+        for (i in 0 until childCount) {
+            val d = diameter(people[i]).toInt()
+            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(max(d, dp(88)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(d + labelH, MeasureSpec.EXACTLY))
+        }
+        setMeasuredDimension(packedW, max(packedH(), 1))
+    }
+
+    private var packedW = 0
+    private fun packedH() = ceil(spots.maxOf { it.y + it.r }).toInt()
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        for (i in spots.indices) {
+            val c = getChildAt(i)
+            val x = (spots[i].x - c.measuredWidth / 2f).toInt()
+            val y = (spots[i].y - c.measuredHeight / 2f).toInt()
+            c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
+        }
+    }
+}

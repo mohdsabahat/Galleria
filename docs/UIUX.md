@@ -1,6 +1,6 @@
 # UI/UX (short; full spec in handoff.md)
 - Photos are the only colour. Edge-to-edge, square tiles, 1.5 dp gaps, newest at bottom, filled from the bottom.
-- Header = dark gradient overlay (title left, button right). No solid bar.
+- Header = gradient overlay (title left, buttons right). No solid bar. Dark over photos; background colour on plain screens (D-26).
 - Dock: floating, Library/People/Places + Search, ≤360 dp wide, centred.
 - Colours: bg #FFF/#000, surface #F2F2F2/#161616, text #111/#F2F2F2, secondary #5E5E5E/#A0A0A0, delete #B3261E/#FF6B5E. Viewer always black.
 - Motion: interruptible springs (damping 1.0, stiffness ~320), rubber-band edges, predictive back.

@@ -1,7 +1,6 @@
 package dev.sabahat.photos.ui.grid
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.SystemClock
@@ -9,46 +8,48 @@ import android.util.Log
 import android.util.SparseArray
 import android.view.Choreographer
 import android.view.MotionEvent
-import android.view.ScaleGestureDetector
 import android.view.View
-import android.widget.FrameLayout
-import android.widget.ImageView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
-import dev.sabahat.photos.data.Photos
-import dev.sabahat.photos.data.ThumbnailLoader
+import dev.sabahat.photos.ui.AppShell
+import dev.sabahat.photos.ui.PinchDetector
+import dev.sabahat.photos.ui.Screen
+import dev.sabahat.photos.ui.settings.SettingsScreen
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
  * The library grid: continuous square tiles filled from the bottom, header overlay with the current month,
  * fast scroller with a date bubble, and pinch zoom.
  *
- * Pinch zoom: while the fingers move, the grid is scaled continuously (1:1 with the fingers, about the point
- * between them). The real column count is always ceil(columns) so the scale is never below 1 (no empty edges);
- * when it changes, the layout is re-flowed with the photo under the fingers kept in place and a short crossfade
- * hides the re-flow. On release a spring (damping 1.0, stiffness 320) carries the finger speed and settles on a
- * whole number of columns. A new pinch interrupts the spring.
+ * Pinch zoom: the photos flow like text. At any fractional column count the tiles fill every row edge to edge; a
+ * tile sliding out on the right comes in on the left of the next row, so there are no holes and no overlaps.
+ * It is driven directly by the fingers (tile size tracks them 1:1). The real layout is always ceil(columns)
+ * columns; [morph] moves its tiles towards the next larger layout, and when it gets there the real layout is
+ * swapped for the one it already looks like, so the swap is not visible. On release a spring (damping 1.0,
+ * stiffness 320) carries the finger speed and settles on a whole number of columns. A new pinch interrupts it.
  *
  * [stress] logs scroll metrics (tag GridSpike) for tools/bench-scroll.sh. [pinchDemo] plays a scripted pinch.
  */
 class GalleryView(
-    context: Context,
-    private val photos: Photos,
+    shell: AppShell,
     spanOverride: Int?,
     private val stress: Boolean,
     pinchDemo: Boolean,
-) : FrameLayout(context) {
+) : Screen(shell.context) {
+    override val darkTop = true
+    private val photos = shell.photos
+    private val loader = shell.loader
     private val d = resources.displayMetrics.density
     private val prefs = context.getSharedPreferences("grid", Context.MODE_PRIVATE)
     private val widthDp = resources.displayMetrics.widthPixels / d
@@ -59,12 +60,28 @@ class GalleryView(
     private var span = (spanOverride ?: prefs.getInt(PREF_SPAN, defaultSpan)).coerceIn(minSpan, maxSpan)
     private val gap = (1.5f * d).roundToInt()
 
-    private val loader = ThumbnailLoader(context, tilePx())
-    private val adapter = PhotoGridAdapter(photos.ids, loader, context.getColor(R.color.surface))
-    private val lm = GridLayoutManager(context, span)
-    private val rv = RecyclerView(context)
-    private val crossfade = ImageView(context)
-    private val header = HeaderOverlay(context)
+    private val adapter = PhotoGridAdapter(photos.ids, loader, context.getColor(R.color.surface)) { shell.openViewer(photos.ids, it) }
+    private val lm = object : GridLayoutManager(context, span) {
+        // While pinching, lay out two extra rows on each side: gliding tiles come in from there.
+        override fun calculateExtraLayoutSpace(state: RecyclerView.State, extra: IntArray) {
+            val px = if (morphing) 2 * pitch(spanCount) else 0
+            extra[0] = px; extra[1] = px
+        }
+    }
+    private val rv = object : RecyclerView(context) {
+        /** A tile cut off by the right edge is drawn again, continuing on the left of the next row. */
+        override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+            val more = super.drawChild(canvas, child, drawingTime)
+            if ((child as SquareImageView).wraps && child.visibility == View.VISIBLE) {
+                canvas.save()
+                canvas.translate(-(width + gap).toFloat(), morphPitch)
+                super.drawChild(canvas, child, drawingTime)
+                canvas.restore()
+            }
+            return more
+        }
+    }
+    private val header = HeaderOverlay(context, context.getString(R.string.heading_library), onPhotos = true)
     private val fast = FastScroller(context)
 
     private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
@@ -80,19 +97,26 @@ class GalleryView(
     private var velocity = 0f                    // columns per second
     private var lastColumnsAt = 0L
     private var settle: SpringAnimation? = null
-    private var snapshot: Bitmap? = null
-    private var lastSnapshotAt = 0L
+    private var morphing = false
+    private var anchorIndex = 0                  // photo under the fingers
+    private var anchorFrac = 0.5f                // where inside that photo, 0 = top, 1 = bottom
+    private var focalY = 0f
+    private var flowIndex = 0                    // photo the flow is counted from
+    private var morphPitch = 0f
+    private var scrolledWhileMorphing = 0f
 
-    private val detector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean { beginPinch(detector.focusX, detector.focusY); return true }
-        override fun onScale(detector: ScaleGestureDetector): Boolean { pinchBy(detector.scaleFactor); return true }
-        override fun onScaleEnd(detector: ScaleGestureDetector) = endPinch()
-    }).also { it.isQuickScaleEnabled = false }
+    private val pinch = PinchDetector(context, object : PinchDetector.Listener {
+        override fun onBegin(x: Float, y: Float) = beginPinch(x, y)
+        override fun onPinch(factor: Float, x: Float, y: Float) = pinchBy(factor)
+        override fun onEnd() = endPinch()
+    })
+    private var pinchOwnsTouch = false
 
     private val scrollListener = object : RecyclerView.OnScrollListener() {
         override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
             updateMonth() // also on dy == 0, which is how RecyclerView reports the first layout
             if (dy == 0) return
+            if (morphing) scrolledWhileMorphing += dy
             fast.onScrolled(dy)
             val first = lm.findFirstVisibleItemPosition()
             val last = lm.findLastVisibleItemPosition()
@@ -118,7 +142,12 @@ class GalleryView(
     }
 
     init {
+        loader.sizePx = tilePx()
         setBackgroundColor(context.getColor(R.color.background))
+        header.setSubtitle(" ") // keeps its line from the start: the month arrives during a layout pass
+        header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
+        adapter.describe = { "Photo, ${monthLabel(it)}" }
+        adapter.tileHeight = (resources.displayMetrics.widthPixels - (span - 1) * gap) / span
         adapter.setSpan(span)
         rv.apply {
             layoutManager = lm
@@ -128,6 +157,7 @@ class GalleryView(
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
             itemAnimator = null
+            recycledViewPool.setMaxRecycledViews(0, 200) // a re-flow re-uses every tile instead of creating views
             addItemDecoration(object : RecyclerView.ItemDecoration() {
                 override fun getItemOffsets(out: Rect, v: View, p: RecyclerView, s: RecyclerView.State) {
                     val pos = p.getChildAdapterPosition(v)
@@ -139,22 +169,12 @@ class GalleryView(
             })
             addOnScrollListener(scrollListener)
         }
-        crossfade.apply { scaleType = ImageView.ScaleType.FIT_XY; alpha = 0f; isClickable = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
         addView(rv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(crossfade, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         fast.rv = rv
         fast.labelForFraction = { f -> monthLabel(((f * (adapter.itemCount - 1)).roundToInt() - adapter.pad)) }
         addView(fast, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            header.setTopInset(bars.top)
-            rv.setPadding(0, 0, 0, bars.bottom)
-            fast.trackTop = bars.top + (64 * d).toInt()
-            fast.trackBottomInset = bars.bottom + (16 * d).toInt()
-            insets
-        }
         rv.post {
             rv.scrollToPosition(adapter.itemCount - 1)
             updateMonth()
@@ -162,19 +182,53 @@ class GalleryView(
         }
     }
 
-    // ---------------------------------------------------------------- touch: the detector watches the
-    // unscaled parent so its scale factor is not distorted by the grid's own scaling.
-    override fun onInterceptTouchEvent(e: MotionEvent): Boolean { detector.onTouchEvent(e); return detector.isInProgress }
-    override fun onTouchEvent(e: MotionEvent): Boolean { detector.onTouchEvent(e); return true }
+    override fun onInsets(top: Int, bottom: Int) {
+        header.setTopInset(top)
+        val atEnd = !rv.canScrollVertically(1)
+        if (rv.paddingBottom != bottom) {
+            rv.setPadding(0, 0, 0, bottom)
+            if (atEnd) rv.post { rv.scrollToPosition(adapter.itemCount - 1) }
+        }
+        fast.trackTop = top + (64 * d).toInt()
+        fast.trackBottomInset = bottom + (8 * d).toInt()
+    }
+
+    // ---------------------------------------------------------------- touch: the pinch sees every event first,
+    // so it also works when one finger was already scrolling. From then on the grid gets nothing until all are up.
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) pinchOwnsTouch = false
+        pinch.onTouchEvent(e)
+        if (pinch.active && !pinchOwnsTouch) {
+            pinchOwnsTouch = true
+            val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+        }
+        return pinchOwnsTouch || super.dispatchTouchEvent(e)
+    }
+    override fun onTouchEvent(e: MotionEvent) = true
 
     // ---------------------------------------------------------------- pinch
 
     private fun beginPinch(fx: Float, fy: Float) {
         settle?.cancel()
         settle = null
-        if (abs(rv.scaleX - 1f) < 0.001f) { // keep the old pivot while still scaled, so an interrupted spring does not jump
+        parent?.requestDisallowInterceptTouchEvent(true)
+        if (!morphing) { // an interrupted glide keeps its anchor, so it does not jump
+            rv.stopScroll()
+            focalY = fy
+            scrolledWhileMorphing = 0f
             rv.pivotX = fx; rv.pivotY = fy
-            crossfade.pivotX = fx; crossfade.pivotY = fy
+            var best = Float.MAX_VALUE
+            for (i in 0 until rv.childCount) {
+                val c = rv.getChildAt(i)
+                val pos = rv.getChildAdapterPosition(c)
+                if (c.visibility != View.VISIBLE || pos < adapter.pad) continue
+                val dist = hypot(c.left + c.width / 2f - fx, c.top + c.height / 2f - fy)
+                if (dist < best) { best = dist; anchorIndex = pos - adapter.pad; anchorFrac = (fy - c.top) / c.height }
+            }
+            morphing = true
+            chooseFlowIndex()
         }
         rawColumns = columns
         velocity = 0f
@@ -200,13 +254,13 @@ class GalleryView(
 
     private fun settleTo(target: Int, startVelocity: Float) {
         settle?.cancel()
-        if (abs(columns - target) < 0.001f && abs(rv.scaleX - 1f) < 0.001f) { showColumns(target.toFloat()); return }
+        if (abs(columns - target) < 0.001f) { finishMorph(target); return }
         settle = SpringAnimation(FloatValueHolder(columns)).apply {
             spring = SpringForce(target.toFloat()).setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY).setStiffness(STIFFNESS)
             setStartVelocity(startVelocity)
             setMinimumVisibleChange(0.002f)
             addUpdateListener { _, value, _ -> showColumns(value) }
-            addEndListener { _, canceled, _, _ -> if (!canceled) { showColumns(target.toFloat()); rv.scaleX = 1f; rv.scaleY = 1f } }
+            addEndListener { _, canceled, _, _ -> if (!canceled) finishMorph(target) }
             start()
         }
     }
@@ -217,51 +271,101 @@ class GalleryView(
         else -> raw
     }
 
-    /** Show [c] columns: real layout = ceil(c) columns, scaled up by ceil(c) / c (never below 1 except in the rubber band). */
+    private fun finishMorph(target: Int) {
+        showColumns(target.toFloat())
+        morphing = false
+        prefs.edit().putInt(PREF_SPAN, span).apply()
+    }
+
+    /** Show [c] columns, fractional while pinching. */
     private fun showColumns(c: Float) {
         columns = c
         val s = ceil(c - 0.002f).toInt().coerceIn(minSpan, maxSpan)
         if (s != span) reflow(s)
-        val f = span / c
+        // Past either end there is no layout to glide to: scale the whole grid (rubber band).
+        val f = if (c < minSpan || c > maxSpan) span / c else 1f
         rv.scaleX = f; rv.scaleY = f
-        crossfade.scaleX = f; crossfade.scaleY = f
+        // Progress towards span - 1 columns, measured in tile size so it follows the fingers exactly.
+        val inside = c.coerceIn(minSpan.toFloat(), maxSpan.toFloat())
+        morph(if (span == minSpan) 0f else ((1f / inside - 1f / span) / (1f / (span - 1) - 1f / span)).coerceIn(0f, 1f))
     }
 
-    /** Change the real column count, keeping the photo under the fingers in place. */
+    /**
+     * Rows slide faster the further they are from the flow photo, so it is the one under the fingers. Near the end
+     * of the library it is the newest photo instead, which keeps the last row full.
+     */
+    private fun chooseFlowIndex() {
+        val last = rv.getChildAt(rv.childCount - 1)?.let { rv.getChildAdapterPosition(it) } ?: -1
+        flowIndex = if (last == adapter.itemCount - 1) photos.size - 1 else anchorIndex
+    }
+
+    /** Flow every tile [t] of the way from this layout to the one with one column less. */
+    private fun morph(t: Float) {
+        if (t <= 0.0005f) {
+            for (n in 0 until rv.childCount) (rv.getChildAt(n) as SquareImageView).resetTransform()
+            rv.invalidate()
+            return
+        }
+        val from = span
+        val to = span - 1
+        fun mix(a: Float, b: Float) = a + (b - a) * t
+        val rowWidth = (rv.width + gap).toFloat()
+        val step = mix(rowWidth / from, rowWidth / to)
+        val scale = mix(1f, tileHeight(to) / tileHeight(from).toFloat())
+        val tile = step - gap
+        morphPitch = mix(pitch(from).toFloat(), pitch(to).toFloat())
+        val a = flowIndex + padFor(from)
+        val b = flowIndex + padFor(to)
+        val flowX = mix(a % from * rowWidth / from, b % to * rowWidth / to)
+        val flowY = mix(a / from * pitch(from) - scrollOffset(from), b / to * pitch(to) - scrollOffset(to))
+        val offset = scrollOffset(from)
+        for (n in 0 until rv.childCount) {
+            val v = rv.getChildAt(n) as SquareImageView
+            val i = rv.getChildAdapterPosition(v) - adapter.pad
+            if (i < 0) { v.resetTransform(); continue }
+            val along = flowX + (i - flowIndex) * step
+            val row = floor((along + 0.5f) / rowWidth)
+            val x = along - row * rowWidth
+            val cell = i + padFor(from)
+            v.pivotX = 0f; v.pivotY = 0f
+            v.scaleX = scale; v.scaleY = scale
+            v.translationX = x - cell % from * rowWidth / from
+            v.translationY = flowY + row * morphPitch - (cell / from * pitch(from) - offset)
+            v.wraps = x + tile > rv.width + 1f
+        }
+        rv.invalidate() // the second copy of a cut-off tile is drawn by the RecyclerView itself
+    }
+
+    // Grid geometry for any column count, so tiles can glide to a layout that does not exist yet.
+    private fun tileHeight(s: Int) = (rv.width - (s - 1) * gap) / s
+    private fun pitch(s: Int) = tileHeight(s) + gap
+    private fun padFor(s: Int) = PhotoGridAdapter.padFor(photos.size, s)
+
+    /** Scroll offset that keeps the anchor photo under the fingers with [s] columns, within the ends of the list. */
+    private fun scrollOffset(s: Int): Float {
+        val wanted = (anchorIndex + padFor(s)) / s * pitch(s) + anchorFrac * tileHeight(s) - focalY + scrolledWhileMorphing
+        val content = (photos.size + padFor(s)) / s * pitch(s) - gap
+        return wanted.coerceIn(0f, (content + rv.paddingBottom - rv.height).coerceAtLeast(0).toFloat())
+    }
+
+    /** Change the real column count. The anchor photo stays at the height where [morph] already shows it. */
     private fun reflow(newSpan: Int) {
-        takeSnapshot()
-        val under = rv.findChildViewUnder(rv.pivotX, rv.pivotY)
-        val pos = if (under != null) rv.getChildAdapterPosition(under) else (lm.findFirstVisibleItemPosition() + lm.findLastVisibleItemPosition()) / 2
-        val anchorIndex = (pos - adapter.pad).coerceIn(0, photos.size - 1)
         span = newSpan
-        prefs.edit().putInt(PREF_SPAN, span).apply()
         if (stress) Log.i(TAG, "span=$span tile=${tilePx()}px")
         loader.sizePx = tilePx()
         lm.spanCount = span
         rv.setItemViewCacheSize(span * 2)
+        adapter.tileHeight = tileHeight(span)
         adapter.setSpan(span)
         rv.invalidateItemDecorations()
-        lm.scrollToPositionWithOffset(anchorIndex + adapter.pad, (rv.pivotY - tilePx() / 2f).toInt())
-        // Lay out now so the next change (possibly in the same frame) sees real children.
+        val pos = anchorIndex + adapter.pad
+        val row = pos / span
+        lm.scrollToPositionWithOffset(pos, (row * pitch(span) - (if (row > 0) gap else 0) - scrollOffset(span)).roundToInt())
+        // Lay out now so this same frame can move the new tiles.
         rv.measure(MeasureSpec.makeMeasureSpec(rv.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rv.height, MeasureSpec.EXACTLY))
         rv.layout(rv.left, rv.top, rv.right, rv.bottom)
+        chooseFlowIndex()
         updateMonth()
-    }
-
-    /** Half-size picture of the grid before a re-flow, faded out over the new layout. */
-    private fun takeSnapshot() {
-        val now = SystemClock.uptimeMillis()
-        if (now - lastSnapshotAt < 100 || rv.width == 0) return
-        lastSnapshotAt = now
-        val w = rv.width / 2
-        val h = rv.height / 2
-        val bmp = snapshot?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { snapshot = it }
-        bmp.eraseColor(context.getColor(R.color.background))
-        rv.draw(Canvas(bmp).apply { scale(0.5f, 0.5f) })
-        crossfade.setImageBitmap(bmp)
-        crossfade.animate().cancel()
-        crossfade.alpha = 1f
-        crossfade.animate().alpha(0f).setDuration(CROSSFADE_MS).start()
     }
 
     private fun tilePx() = resources.displayMetrics.widthPixels / span
@@ -274,10 +378,8 @@ class GalleryView(
 
     private fun updateMonth() {
         val first = lm.findFirstVisibleItemPosition()
-        if (first >= 0) header.setMonth(monthLabel(first - adapter.pad))
+        if (first >= 0) header.setSubtitle(monthLabel(first - adapter.pad))
     }
-
-    fun onStop() = loader.saveColors()
 
     // ---------------------------------------------------------------- test: scripted pinch (adb ... --ez pinchdemo true)
 
@@ -314,6 +416,5 @@ class GalleryView(
         const val PRELOAD_ROWS = 4
         const val STIFFNESS = 320f
         const val RUBBER = 0.3f
-        const val CROSSFADE_MS = 140L
     }
 }

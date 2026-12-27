@@ -3,57 +3,60 @@ package dev.sabahat.photos.ui.grid
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.TextView
 import dev.sabahat.photos.R
+import dev.sabahat.photos.ui.WRAP
+import dev.sabahat.photos.ui.column
+import dev.sabahat.photos.ui.dp
+import dev.sabahat.photos.ui.iconButton
+import dev.sabahat.photos.ui.label
+import dev.sabahat.photos.ui.lp
+import dev.sabahat.photos.ui.singleLine
 
-/** Not a bar: a dark top gradient with the heading on the left and a settings button on the right. */
-class HeaderOverlay(context: Context) : FrameLayout(context) {
-    private val d = resources.displayMetrics.density
-    private val content = FrameLayout(context)
-    private val month = TextView(context)
-
-    var onSettings: () -> Unit = {}
+/**
+ * Not a bar: a gradient that content scrolls under, heading on the left, buttons on the right.
+ * Over photos ([onPhotos]) it is dark with white text. On plain screens it fades from the background colour,
+ * because white text on a white page could not be read in the light theme.
+ */
+class HeaderOverlay(context: Context, title: String, onPhotos: Boolean, onBack: (() -> Unit)? = null) : FrameLayout(context) {
+    private val content = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+    private val fg = if (onPhotos) Color.WHITE else context.getColor(R.color.text)
+    private val heading = context.label(title, if (onBack == null) 24 else 20, fg, bold = true).singleLine().apply { isAccessibilityHeading = true }
+    private val sub = context.label("", 13, if (onPhotos) 0xCCFFFFFF.toInt() else context.getColor(R.color.text_secondary)).singleLine().apply { visibility = View.GONE }
 
     init {
+        val bg = context.getColor(R.color.background) and 0xFFFFFF
         // The header scrim is the one gradient in the app.
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xB3000000.toInt(), 0x66000000, Color.TRANSPARENT))
-        val heading = TextView(context).apply {
-            setText(R.string.heading_library)
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-        }
-        month.apply {
-            setTextColor(0xCCFFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        }
-        val texts = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(heading)
-            addView(month)
-        }
-        content.addView(texts, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = (16 * d).toInt() })
-        val button = ImageButton(context).apply {
-            setImageResource(R.drawable.ic_settings)
-            setBackgroundResource(R.drawable.ripple_circle_light)
-            contentDescription = context.getString(R.string.settings)
-            setOnClickListener { onSettings() }
-        }
-        content.addView(button, LayoutParams((48 * d).toInt(), (48 * d).toInt(), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = (8 * d).toInt() })
-        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, (CONTENT_DP * d).toInt()))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            if (onPhotos) intArrayOf(0xB3000000.toInt(), 0x66000000, Color.TRANSPARENT)
+            else intArrayOf(0xFF000000.toInt() or bg, 0xF2000000.toInt() or bg, 0xE6000000.toInt() or bg, bg),
+        )
+        onBack?.let { content.addView(context.iconButton(R.drawable.ic_back, "Back", fg, it), lp(48, 48, start = 4)) }
+        content.addView(context.column { addView(heading); addView(sub) }, lp(0, WRAP, 1f, start = if (onBack == null) 16 else 4, end = 8))
+        content.setPaddingRelative(0, 0, dp(8), 0)
+        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, dp(CONTENT_DP)))
     }
 
-    fun setTopInset(px: Int) {
+    fun addAction(icon: Int, desc: String, onClick: () -> Unit) =
+        context.iconButton(icon, desc, fg, onClick).also { content.addView(it, lp(48, 48)) }
+
+    /** [extra] px more gradient below the heading, for controls that float there. */
+    fun setTopInset(px: Int, extra: Int = 0) {
         setPadding(0, px, 0, 0)
-        layoutParams = (layoutParams as LayoutParams).apply { height = px + (CONTENT_DP * d).toInt() }
+        layoutParams = layoutParams.apply { height = px + dp(CONTENT_DP) + extra }
     }
 
-    fun setMonth(text: String) { if (month.text != text) month.text = text }
+    fun setTitle(text: String) { heading.text = text }
 
-    private companion object { const val CONTENT_DP = 64 }
+    fun setSubtitle(text: String) {
+        if (sub.text.toString() == text) return
+        sub.text = text
+        sub.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    companion object { const val CONTENT_DP = 64 }
 }

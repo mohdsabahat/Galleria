@@ -1,0 +1,63 @@
+package dev.sabahat.photos.ui
+
+import android.content.Context
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ScrollView
+import dev.sabahat.photos.R
+import dev.sabahat.photos.ui.grid.HeaderOverlay
+
+/** One full screen. The shell tells it how much the system bars, the keyboard and the dock cover. */
+abstract class Screen(context: Context) : FrameLayout(context) {
+    /** True when the top of the screen is always dark, so status bar icons must be white. */
+    open val darkTop = false
+
+    /** Set while the closing animation runs: touches go to the screen underneath. */
+    var closing = false
+
+    override fun dispatchTouchEvent(e: MotionEvent) = !closing && super.dispatchTouchEvent(e)
+
+    open fun onInsets(top: Int, bottom: Int) {}
+
+    /** Return true when the back press was used inside the screen. */
+    open fun onBack() = false
+    open fun onRemoved() {}
+}
+
+/** Pushed page with a back button and a scrolling column: settings and its sub pages. */
+open class PageScreen(protected val shell: AppShell, title: String, subtitle: String? = null) : Screen(shell.context) {
+    protected val header = HeaderOverlay(context, title, onPhotos = false, onBack = { shell.pop() }).apply { subtitle?.let { setSubtitle(it) } }
+    protected val body = context.column {}
+    private val scroll = ScrollView(context).apply { clipToPadding = false; addView(body, LayoutParams(MATCH, WRAP)) }
+
+    init {
+        setBackgroundColor(context.getColor(R.color.background))
+        isClickable = true
+        addView(scroll, LayoutParams(MATCH, MATCH))
+        addView(header, LayoutParams(MATCH, WRAP))
+    }
+
+    protected fun add(v: View, top: Int = 0, side: Int = 16, bottom: Int = 0) = body.addView(v, body.lp(MATCH, WRAP, start = side, end = side, top = top, bottom = bottom))
+
+    /** Icon, title, value underneath, and whatever sits at the end (a chevron by default). */
+    protected fun settingRow(icon: Int, title: String, value: String?, end: View? = context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)), onClick: () -> Unit) =
+        context.row {
+            minimumHeight = dp(64)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            background = context.ripple(null, 0)
+            if (icon != 0) addView(context.icon(icon), lp(24, 24, end = 16))
+            addView(context.column {
+                addView(context.label(title, 16))
+                value?.let { addView(context.secondary(it)) }
+            }, lp(0, WRAP, 1f))
+            end?.let { addView(it, lp(WRAP, WRAP, start = 12)) }
+            setOnClickListener { onClick() }
+            asButton()
+        }
+
+    override fun onInsets(top: Int, bottom: Int) {
+        header.setTopInset(top)
+        scroll.setPadding(0, top + dp(HeaderOverlay.CONTENT_DP), 0, bottom + dp(24))
+    }
+}

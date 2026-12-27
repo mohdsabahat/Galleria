@@ -4,4 +4,8 @@
     <color name="text">#F2F2F2</color>
     <color name="text_secondary">#A0A0A0</color>
     <color name="delete">#FF6B5E</color>
+    <color name="sheet">#242424</color>
+    <color name="dock">#161616</color>
+    <color name="dock_outline">#2EFFFFFF</color>
+    <color name="map_line">#2A2A2A</color>
 </resources>

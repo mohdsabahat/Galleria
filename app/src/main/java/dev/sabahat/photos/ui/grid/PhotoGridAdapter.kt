@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.data.ThumbnailLoader
+import dev.sabahat.photos.ui.ripple
 
 /**
  * [pad] invisible cells sit at the very top so the grid is bottom-anchored:
@@ -13,10 +14,17 @@ class PhotoGridAdapter(
     private val ids: LongArray,
     private val loader: ThumbnailLoader,
     private val placeholder: Int,
+    private val onOpen: (index: Int) -> Unit = {},
 ) : RecyclerView.Adapter<PhotoGridAdapter.Holder>() {
 
     var pad = 0
         private set
+
+    /** Exact tile height, the same for every column, so grid positions can be computed. 0 = as high as wide. */
+    var tileHeight = 0
+
+    /** What a screen reader says for a photo. */
+    var describe: (index: Int) -> String = { "Photo ${it + 1}" }
 
     class Holder(val view: SquareImageView) : RecyclerView.ViewHolder(view) {
         var task: ThumbnailLoader.Task? = null
@@ -25,7 +33,7 @@ class PhotoGridAdapter(
 
     /** Re-pad for a new column count. */
     fun setSpan(span: Int) {
-        pad = (span - ids.size % span) % span
+        pad = padFor(ids.size, span)
         notifyDataSetChanged()
     }
 
@@ -36,13 +44,18 @@ class PhotoGridAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
         SquareImageView(parent.context).apply {
             layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            foreground = context.ripple(null, 0)
         },
-    )
+    ).also { h ->
+        h.view.setOnClickListener { h.bindingAdapterPosition.let { if (it >= pad) onOpen(it - pad) } }
+    }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         holder.task?.cancel()
         holder.task = null
         val v = holder.view
+        v.side = tileHeight
+        v.resetTransform()
         val id = idAt(position)
         if (id == null) {
             holder.id = -1L
@@ -51,6 +64,7 @@ class PhotoGridAdapter(
             return
         }
         v.visibility = View.VISIBLE
+        v.contentDescription = describe(position - pad)
         holder.id = id
         loader.binds.incrementAndGet()
         val bmp = loader.cached(id)
@@ -58,7 +72,7 @@ class PhotoGridAdapter(
             loader.memoryHits.incrementAndGet()
             v.setImageBitmap(bmp)
         } else {
-            v.setImageDrawable(null)
+            v.setImageBitmap(loader.cachedAnySize(id)) // a smaller picture beats a flat colour
             v.setBackgroundColor(loader.averageColor(id) ?: placeholder)
             holder.task = loader.load(id) { b -> if (holder.id == id) v.setImageBitmap(b) }
         }
@@ -67,5 +81,9 @@ class PhotoGridAdapter(
     override fun onViewRecycled(holder: Holder) {
         holder.task?.cancel()
         holder.task = null
+    }
+
+    companion object {
+        fun padFor(count: Int, span: Int) = (span - count % span) % span
     }
 }

@@ -2,27 +2,43 @@ package dev.sabahat.photos.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.widget.TextView
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.PhotoRepository
+import dev.sabahat.photos.data.ThumbnailLoader
 import dev.sabahat.photos.ui.grid.GalleryView
+import dev.sabahat.photos.ui.viewer.ZoomDemo
 
 /**
- * Entry point. Extras for testing: span (int), stress (boolean: repeat photos up to 10,000), pinchdemo (boolean), facebench (boolean).
+ * Entry point. Extras for testing: span (int), stress (boolean: repeat photos up to 10,000), pinchdemo (boolean), zoomdemo (boolean), facebench (boolean).
  */
 class MainActivity : Activity() {
-    private var gallery: GalleryView? = null
+    private var shell: AppShell? = null
+
+    /** The Appearance setting: System, Light or Dark. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        val theme = base.getSharedPreferences("ui", MODE_PRIVATE).getInt(AppShell.PREF_THEME, 0)
+        if (theme != 0) applyOverrideConfiguration(Configuration().apply {
+            uiMode = if (theme == 1) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES
+        })
+    }
+
+    @Deprecated("Predictive back comes with M7.1")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (shell?.back() != true) super.onBackPressed()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        // The header scrim is always dark, so status bar icons are always white.
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false
 
         if (intent.getBooleanExtra("facebench", false)) {
             Thread { dev.sabahat.photos.ml.FaceBench.run(this) }.start()
@@ -41,7 +57,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        gallery?.onStop()
+        shell?.loader?.saveColors()
     }
 
     private fun showGallery() {
@@ -53,7 +69,9 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 if (photos.size == 0) { showMessage(R.string.no_photos); return@runOnUiThread }
-                gallery = GalleryView(this, photos, span, stress, intent.getBooleanExtra("pinchdemo", false)).also { setContentView(it) }
+                val pinchDemo = intent.getBooleanExtra("pinchdemo", false)
+                shell = AppShell(this, photos, ThumbnailLoader(this, 400)) { GalleryView(it, span, stress, pinchDemo) }.also { setContentView(it) }
+                if (intent.getBooleanExtra("zoomdemo", false)) shell?.let { s -> s.postDelayed({ ZoomDemo(s).run() }, 1000) }
             }
         }.start()
     }
