@@ -26,10 +26,12 @@ class PeopleStore(private val db: IndexDb) {
     /** Group what is new. A few new faces join the people there are; many mean starting over. Blocking. */
     fun update() {
         val fresh = count("SELECT COUNT(*) FROM faces WHERE person < 0")
-        if (fresh == 0) return
+        val outdated = count("SELECT COUNT(*) FROM outdated") > 0 // grouped by an older rule
+        if (fresh == 0 && !outdated) return
         val started = System.currentTimeMillis()
         val grouped = count("SELECT COUNT(*) FROM faces WHERE person > 0")
-        if (grouped == 0 || fresh >= REGROUP_FROM) regroup() else assign()
+        if (outdated || grouped == 0 || fresh >= REGROUP_FROM) regroup() else assign()
+        if (outdated) write { it.execSQL("DELETE FROM outdated") }
         Log.i("Indexer", "grouped $fresh new faces in ${System.currentTimeMillis() - started} ms")
     }
 
@@ -94,9 +96,17 @@ class PeopleStore(private val db: IndexDb) {
         if (taught.isNotEmpty()) {
             val centres = taught.map { id -> FaceGrouping.centre(rows.indices.filter { of[it] == id }.map { faces[it].look }) }
             for (f in rows.indices) {
-                if (of[f] != 0 || faces[f].score < 0.5f) continue
+                if (of[f] != 0 || faces[f].score < FaceGrouping.ASSIGN_SCORE) continue
                 val to = FaceGrouping.nearest(faces[f].look, centres)?.let { taught[it] } ?: continue
                 if (to != moved[f]?.second) of[f] = to
+            }
+        }
+
+        // A face chosen as somebody's picture stays theirs, however weak the detector found it.
+        db.readableDatabase.rawQuery("SELECT id, cover_photo, cover_x FROM people WHERE cover_photo IS NOT NULL", null).use { c ->
+            while (c.moveToNext()) {
+                val face = at[c.getLong(1) to c.getFloat(2)] ?: continue
+                if (of[face] == 0 && c.getInt(0) in person) of[face] = c.getInt(0)
             }
         }
 
@@ -136,11 +146,24 @@ class PeopleStore(private val db: IndexDb) {
         val join = ArrayList<Pair<Long, Int>>()
         db.readableDatabase.rawQuery("SELECT rowid, score, look FROM faces WHERE person < 0", null).use { c ->
             while (c.moveToNext()) {
-                val to = if (c.getFloat(1) < 0.5f) null else FaceGrouping.nearest(look(c.getBlob(2)), centres)
+                val to = if (c.getFloat(1) < FaceGrouping.ASSIGN_SCORE) null else FaceGrouping.nearest(look(c.getBlob(2)), centres)
                 join += c.getLong(0) to (to?.let { ids[it] } ?: 0)
             }
         }
         write { d -> join.forEach { (row, person) -> d.execSQL("UPDATE faces SET person = $person WHERE rowid = $row") } }
+    }
+
+    /** Somebody in one photo: their number, name (empty while unnamed) and face there. */
+    class InPhoto(val person: Int, val name: String, val face: FaceRef)
+
+    /** Who is in [photo], named people first. */
+    fun inPhoto(photo: Long): List<InPhoto> = db.readableDatabase.rawQuery(
+        "SELECT f.person, p.name, f.x, f.y, f.w, f.h FROM faces f LEFT JOIN people p ON p.id = f.person" +
+            " WHERE f.photo = $photo AND f.person > 0 ORDER BY f.px DESC", null,
+    ).use { c ->
+        val found = LinkedHashMap<Int, InPhoto>()
+        while (c.moveToNext()) found.getOrPut(c.getInt(0)) { InPhoto(c.getInt(0), c.getString(1) ?: "", FaceRef(photo, c.getFloat(2), c.getFloat(3), c.getFloat(4), c.getFloat(5))) }
+        found.values.sortedBy { it.name.isEmpty() }
     }
 
     /** Everybody with a photo that is not in the trash, most photographed first. */

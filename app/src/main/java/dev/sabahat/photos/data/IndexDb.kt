@@ -22,7 +22,7 @@ class IndexCounts(val total: Int, val done: Int, val faces: Int, val withFaces: 
  * `faces` is -1 until the file has been looked at for faces; `located` is 0 until its location could be read.
  * `tries` counts attempts that never finished (a file that brings the app down): three and it is left alone.
  */
-class IndexDb(context: Context) : SQLiteOpenHelper(context, "index.db", null, 3) {
+class IndexDb(context: Context) : SQLiteOpenHelper(context, "index.db", null, 5) {
 
     override fun onConfigure(db: SQLiteDatabase) { db.enableWriteAheadLogging() } // the screen reads while the indexer writes
 
@@ -36,11 +36,14 @@ class IndexDb(context: Context) : SQLiteOpenHelper(context, "index.db", null, 3)
         db.execSQL("CREATE INDEX faces_photo ON faces(photo)")
         people(db)
         corrections(db)
+        db.execSQL(OUTDATED)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
         if (from < 2) people(db) // what was read from the files stays
         if (from < 3) corrections(db)
+        if (from < 4) db.execSQL(OUTDATED)
+        if (from < 5) db.execSQL("INSERT INTO outdated VALUES(1)") // a new grouping rule (D-74): group once more
     }
 
     /** What the owner put right by hand: faces moved (`away` from whom, `person` to whom, 0 = nobody) and chosen covers. */
@@ -145,5 +148,8 @@ class IndexDb(context: Context) : SQLiteOpenHelper(context, "index.db", null, 3)
     /** Both null when the file has no location. */
     class Place(val lat: Double?, val lon: Double?)
 
-    private companion object { const val TRIES = 3 }
+    private companion object {
+        const val TRIES = 3
+        const val OUTDATED = "CREATE TABLE outdated(yes INTEGER)" // a row: group everybody again
+    }
 }

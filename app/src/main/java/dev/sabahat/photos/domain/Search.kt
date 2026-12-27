@@ -1,0 +1,131 @@
+package dev.sabahat.photos.domain
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
+
+/**
+ * What a search text means, and which photos have all of it. Plain code, no Android.
+ *
+ * The text is read word by word, longest known phrase first: a person (by any of their names), a relation, a date, a
+ * kind of file. A word only started counts too. Every term must match; a word nothing is known about matches nothing.
+ */
+class Search(
+    people: List<Someone>,
+    relations: List<String>,
+    private val screenshots: Set<Long>,
+    private val videos: Set<Long>,
+    private val favourites: Set<Long>,
+    private val today: LocalDate,
+) {
+    /** [names] are all the names one person goes by. */
+    class Someone(val names: List<String>, val relation: String?, val ids: LongArray)
+
+    class Photo(val id: Long, val day: LocalDate)
+
+    enum class Kind { PERSON, DATE, TYPE, UNKNOWN }
+
+    /** [label] is what the chip shows; searching for the labels again gives the same terms. */
+    class Term(val label: String, val kind: Kind, val matches: (Photo) -> Boolean)
+
+    private val names = HashMap<String, Term>()
+    private val known = HashMap<String, Term>() // relations, dates, kinds of file
+
+    init {
+        val byName = LinkedHashMap<String, Pair<String, HashSet<Long>>>()
+        people.forEach { p ->
+            p.names.forEach { n -> byName.getOrPut(n.lowercase()) { n to HashSet() }.second.addAll(p.ids.asList()) }
+        }
+        byName.forEach { (key, value) -> names[key] = person(value.first, value.second) }
+
+        fun related(label: String, which: Set<String>) =
+            person(label, people.filter { it.relation in which }.flatMapTo(HashSet()) { it.ids.asList() })
+        relations.forEach { r ->
+            val term = related(r, setOf(r))
+            known[r.lowercase()] = term
+            known[r.lowercase() + "s"] = term
+        }
+        known["family"] = related("Family", FAMILY)
+
+        fun type(label: String, ids: Set<Long>, vararg words: String) {
+            val term = Term(label, Kind.TYPE) { it.id in ids }
+            words.forEach { known[it] = term }
+        }
+        type("Screenshots", screenshots, "screenshots", "screenshot")
+        type("Videos", videos, "videos", "video")
+        type("Favourites", favourites, "favourites", "favourite", "favorites", "favorite")
+
+        fun date(label: String, matches: (LocalDate) -> Boolean) {
+            known[label.lowercase()] = Term(label, Kind.DATE) { matches(it.day) }
+        }
+        val monday = today.with(DayOfWeek.MONDAY)
+        val lastMonth = today.minusMonths(1)
+        date("Today") { it == today }
+        date("Yesterday") { it == today.minusDays(1) }
+        date("This week") { it >= monday }
+        date("This month") { it.year == today.year && it.month == today.month }
+        date("Last month") { it.year == lastMonth.year && it.month == lastMonth.month }
+        date("This year") { it.year == today.year }
+        date("Last year") { it.year == today.year - 1 }
+        Month.entries.forEach { m -> date(m.getDisplayName(TextStyle.FULL, Locale.ENGLISH)) { it.month == m } }
+    }
+
+    private fun person(label: String, ids: Set<Long>) = Term(label, Kind.PERSON) { it.id in ids }
+
+    fun read(text: String): List<Term> {
+        val words = text.split(SEPARATORS).filter { it.isNotEmpty() }
+        val found = ArrayList<Term>()
+        var i = 0
+        while (i < words.size) {
+            var take = minOf(LONGEST, words.size - i)
+            var term: Term? = null
+            while (take > 0) {
+                val phrase = words.subList(i, i + take).joinToString(" ").lowercase()
+                term = names[phrase] ?: known[phrase]
+                if (term != null) break
+                take--
+            }
+            if (term == null) {
+                take = 1
+                val word = words[i].lowercase()
+                if (word in FILLER) { i++; continue }
+                term = year(word) ?: started(word) ?: Term(words[i], Kind.UNKNOWN) { false }
+            }
+            if (found.none { it.label == term.label }) found += term
+            i += take
+        }
+        return found
+    }
+
+    private fun year(word: String): Term? {
+        val year = word.takeIf { YEAR.matches(it) }?.toInt() ?: return null
+        return Term(word, Kind.DATE) { it.day.year == year }
+    }
+
+    /** A name, or a month or kind of file, typed only in part. */
+    private fun started(word: String): Term? {
+        if (word.length < 2) return null
+        names.entries.filter { (name, _) -> name.startsWith(word) || name.split(' ').any { it.startsWith(word) } }
+            .minByOrNull { it.key }?.let { return it.value }
+        if (word.length < 3) return null
+        return known.entries.filter { it.key.startsWith(word) }.minByOrNull { it.key }?.value
+    }
+
+    /** The photos that have everything in [terms], in the order of [photos]. */
+    fun find(terms: List<Term>, photos: List<Photo>): LongArray {
+        if (terms.isEmpty()) return LongArray(0)
+        val found = ArrayList<Long>()
+        for (p in photos) if (terms.all { it.matches(p) }) found += p.id
+        return found.toLongArray()
+    }
+
+    private companion object {
+        const val LONGEST = 4
+        val SEPARATORS = Regex("[\\s,&+]+")
+        val YEAR = Regex("(19|20)\\d\\d")
+        val FILLER = setOf("and", "with", "in", "at", "of", "the", "my", "photos", "pics", "from")
+        val FAMILY = setOf("Partner", "Child", "Father", "Mother", "Sister", "Brother", "Cousin", "Relative")
+    }
+}

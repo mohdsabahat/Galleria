@@ -68,6 +68,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
         section(R.string.types)
         val favourites = favourites().also { shownFavourites = it.size }
         kind(R.drawable.ic_heart, R.string.favourites, favourites)
+        kind(R.drawable.ic_library, R.string.all_photos, d.photos)
         kind(R.drawable.ic_video, R.string.videos, d.videos)
         kind(R.drawable.ic_device, R.string.screenshots, d.screenshots)
 

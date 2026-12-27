@@ -20,7 +20,9 @@
 Themed icon, copies of a video, the look of the copies list in the light theme, Developer mode > Load file.
 
 ## Next step
-M4.2 and the update button are on the phone (branch `feature/m4.2-person-page`, 0.4.0, not committed; D-70, D-71), waiting for approval. Checked: face tiles, face square, Delete up to Android's confirmation (then denied), update check says latest. Scrolling: library 1 janky frame of 4,562 (median 12 ms), face tiles 1 of 6,048. Not checked: a real delete and Undo from a person, the Download button (needs a newer release). After that: M5.1 search (still sample data).
+0.5.0 is merged and on the phone: search (D-72), the Collections "Photos" row, join score 0.6 (D-74), people in photo details. Next is the owner's choice: the F1 leftovers, M6.1 backup, or M3.2 places. See "Missing" and "Ideas" in ROADMAP.md.
+Not checked: tapping a face in photo details, the search filter sheets, recent-search removal, light theme, large text.
+Phone data backed up 2026-12-27 to `%USERPROFILE%\Galleria-backups\` (outside the repo; take `index.db` with its `-wal`, D-69).
 
 ## GitHub
 `main` pushed to github.com/mohdsabahat/Galleria; the build passes. No release yet: the signing secrets are not set (D-14).
