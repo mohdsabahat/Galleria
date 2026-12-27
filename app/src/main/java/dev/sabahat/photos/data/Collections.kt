@@ -10,7 +10,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 /** What the Collections tab shows. Everything comes from MediaStore; lists are newest first, memories oldest first. */
-class Collections(val today: List<Memory>, val memories: List<Memory>, val photos: LongArray, val screenshots: LongArray, val videos: LongArray, val albums: List<Album>, val all: Set<Long>) {
+class Collections(val today: List<Memory>, val memories: List<Memory>, val photos: LongArray, val screenshots: LongArray, val videos: LongArray, val videoBytes: LongArray, val albums: List<Album>, val all: Set<Long>) {
     class Album(val name: String, val ids: LongArray)
 
     /** [yearsAgo] 0: a whole month, [day] is its first day. [exact]: from that very day, not the days around it. */
@@ -25,7 +25,7 @@ class Collections(val today: List<Memory>, val memories: List<Memory>, val photo
         /** Blocking. Null when MediaStore could not be read. */
         fun load(cr: ContentResolver, today: LocalDate = LocalDate.now()): Collections? = try {
             val rows = images(cr)
-            val clips = videos(cr)
+            val (clips, clipBytes) = videos(cr)
             val shots = rows.filter { it.path.contains("Screenshots/", ignoreCase = true) }
             val camera = rows.filter { it.path.startsWith("DCIM/", ignoreCase = true) && !it.path.contains("Screenshots/", ignoreCase = true) }
             Collections(
@@ -34,6 +34,7 @@ class Collections(val today: List<Memory>, val memories: List<Memory>, val photo
                 rows.map { it.id }.toLongArray(),
                 shots.map { it.id }.toLongArray(),
                 clips,
+                clipBytes,
                 albums(rows),
                 rows.mapTo(HashSet(rows.size * 2)) { it.id }.apply { addAll(clips.asList()) },
             )
@@ -63,11 +64,13 @@ class Collections(val today: List<Memory>, val memories: List<Memory>, val photo
             return rows.sortedByDescending { it.time }
         }
 
-        private fun videos(cr: ContentResolver): LongArray {
+        /** Ids, newest first, and the size of each. */
+        private fun videos(cr: ContentResolver): Pair<LongArray, LongArray> {
             val found = ArrayList<Long>()
-            cr.query(Video.Media.EXTERNAL_CONTENT_URI, arrayOf(Video.Media._ID), null, null, "${Video.Media.DATE_ADDED} DESC")?.use { while (it.moveToNext()) found += it.getLong(0) }
+            val bytes = ArrayList<Long>()
+            cr.query(Video.Media.EXTERNAL_CONTENT_URI, arrayOf(Video.Media._ID, Video.Media.SIZE), null, null, "${Video.Media.DATE_ADDED} DESC")?.use { while (it.moveToNext()) { found += it.getLong(0); bytes += it.getLong(1) } }
             Videos.add(found)
-            return found.toLongArray()
+            return found.toLongArray() to bytes.toLongArray()
         }
 
         private fun memory(years: Int, day: LocalDate, rows: List<Row>, exact: Boolean = false) = Memory(years, day, rows.reversed().map { it.id }.toLongArray(), exact)

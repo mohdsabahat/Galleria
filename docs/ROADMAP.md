@@ -28,6 +28,8 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 
 - ◐ Choosing photos in Library and Collections, month range, "On this day" (D-75 to D-77), 0.6.0. Approved, not merged yet
 
+- ◐ Clean up section with Large videos (D-85), 0.7.0. Waits for approval
+
 ## M3 Indexing & Places
 - ☑ M3.1 Background, pausable indexer (D-62, D-63). Approved, merged
 - ⏸ M3.2 Places: offline map, place groups (place **names** approved with a one-time download, D-80; the real map stays deferred)
@@ -66,7 +68,7 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - Polish (M7.1): large text, tablet layout, predictive back
 
 ## Ideas (not approved; ask before building)
-- Clean-up: blurry shots, near-duplicates from bursts and forwards (the picture fingerprint is already saved), old screenshots, large videos
+- Clean-up, more for the Clean up section (D-85): blurry shots, near-duplicates from bursts and forwards (the picture fingerprint is already saved), old screenshots
 - Locked album behind fingerprint
 - One person through the years; birthday and "on this day" home-screen widget
 - Trips: albums made from dates and places (after M3.2)

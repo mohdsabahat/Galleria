@@ -18,6 +18,19 @@ class SquareImageView(context: Context) : ImageView(context) {
     var video = false
         set(value) { if (field != value) { field = value; invalidate() } }
 
+    /** A few words at the bottom right. */
+    var note: String? = null
+        set(value) { if (field != value) { field = value; invalidate() } }
+    private val words by lazy { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; textSize = 12 * resources.displayMetrics.scaledDensity; isFakeBoldText = true } }
+
+    private fun drawNote(c: Canvas, text: String) {
+        val m = dp(6).toFloat()
+        val w = words.measureText(text)
+        val h = words.descent() - words.ascent()
+        c.drawRoundRect(width - w - 3 * m, height - h - 1.6f * m, width - m, height - m, h / 2, h / 2, shade)
+        c.drawText(text, width - w - 2 * m, height - 1.3f * m - words.descent(), words)
+    }
+
     /** While choosing photos: 0 not choosing, 1 an empty circle, 2 ticked. */
     var mark = 0
         set(value) { if (field != value) { field = value; invalidate() } }
@@ -47,6 +60,7 @@ class SquareImageView(context: Context) : ImageView(context) {
             c.restore()
         } else super.onDraw(c)
         if (mark != 0) drawMark(c)
+        note?.let { drawNote(c, it) }
         if (!video) return
         val s = dp(20)
         val m = dp(6)

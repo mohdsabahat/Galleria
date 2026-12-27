@@ -22,7 +22,8 @@ Themed icon, copies of a video, the look of the copies list in the light theme, 
 ## Next step
 **0.6.0 is approved and on the phone, not merged to main yet** (owner's wish): branch `feature/select-and-on-this-day` (D-75 to D-78, changelog D-83). The next work starts from it on `feature/0.7.0`.
 Not checked: deleting and favouriting several, a pinch while choosing, the content of several clean copies, screen reader, large text, a day with only "This week in".
-Proposed order: large videos by size, backup (M6.1), then the YuNet face finder (D-79), place names (D-80).
+**0.7.0 waits for approval** on `feature/0.7.0` (on the phone, not committed): Clean up section with Large videos (D-85). Checked by reading the screen's text, no screenshots (owner's wish: they cost tokens); not checked: the look of the size labels, deleting a video from the list.
+After that: backup (M6.1), then the YuNet face finder (D-79), place names (D-80).
 Not checked: tapping a face in photo details, the search filter sheets, recent-search removal, light theme, large text.
 Phone data backed up 2026-12-27 to `%USERPROFILE%\Galleria-backups\` (outside the repo; take `index.db` with its `-wal`, D-69).
 

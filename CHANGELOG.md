@@ -2,6 +2,10 @@
 
 One section per version, newest first, written for the people who use the app. The section of a version becomes the text of its GitHub release, so keep the `## x.y.z (date)` headings and plain `-` lists.
 
+## 0.7.0 (2026-12-27)
+- New "Clean up" section in Collections: large videos, exact copies and trash in one place
+- Large videos lists the biggest first with their sizes, so you see at once what takes the most space
+
 ## 0.6.0 (2026-12-27)
 - Select many photos at once in Library and Collections: hold one, glide over more, then share, favourite or delete them
 - Share several photos without their location, or select a whole day with one tap

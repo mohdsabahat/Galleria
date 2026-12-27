@@ -2,6 +2,7 @@ package dev.sabahat.photos.ui.collections
 
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.text.format.Formatter
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -19,7 +20,7 @@ import dev.sabahat.photos.ui.settings.SettingsScreen
 import java.time.format.DateTimeFormatter
 
 /**
- * Collections tab: this day in earlier years as a slideshow behind the heading, then memories, places, kinds of photos, albums and the trash. A section without photos is
+ * Collections tab: this day in earlier years as a slideshow behind the heading, then memories, places, kinds of photos, albums and what helps to free space. A section without photos is
  * left out. Everything but the places (sample data until M3.2) is real.
  */
 class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
@@ -115,7 +116,10 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
         section(R.string.albums, action = if (d.albums.size > FEW_ALBUMS) ({ shell.push(AlbumsScreen(shell, d.albums)) }) else null)
         body.addView(albumRows(shell, d.albums.take(FEW_ALBUMS)))
 
-        if (Build.VERSION.SDK_INT >= 30) row(R.drawable.ic_delete, context.getString(R.string.trash), null, top = 12) { shell.push(TrashScreen(shell)) }
+        section(R.string.clean_up)
+        if (d.videos.isNotEmpty()) row(R.drawable.ic_video, context.getString(R.string.large_videos), Formatter.formatShortFileSize(context, d.videoBytes.filter { it >= LargeVideosScreen.LARGE }.sum())) { shell.push(LargeVideosScreen(shell, d.videos, d.videoBytes)) }
+        row(R.drawable.ic_copies, context.getString(R.string.exact_copies), null) { shell.push(AllCopiesScreen(shell)) }
+        if (Build.VERSION.SDK_INT >= 30) row(R.drawable.ic_delete, context.getString(R.string.trash), null) { shell.push(TrashScreen(shell)) }
     }
 
     private fun count(n: Int) = resources.getQuantityString(R.plurals.photo_count, n, n)
@@ -136,19 +140,19 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     }, body.lp(MATCH, WRAP, start = 16, end = 4, top = 12))
 
     private fun kind(icon: Int, name: Int, ids: LongArray) {
-        if (ids.isNotEmpty()) row(icon, context.getString(name), ids.size) { shell.push(PhotoListScreen(shell, context.getString(name), count(ids.size).takeIf { name != R.string.videos } ?: resources.getQuantityString(R.plurals.video_count, ids.size, ids.size), ids)) }
+        if (ids.isNotEmpty()) row(icon, context.getString(name), "%,d".format(ids.size)) { shell.push(PhotoListScreen(shell, context.getString(name), count(ids.size).takeIf { name != R.string.videos } ?: resources.getQuantityString(R.plurals.video_count, ids.size, ids.size), ids)) }
     }
 
-    private fun row(icon: Int, name: String, n: Int?, top: Int = 0, onClick: () -> Unit) = body.addView(context.row {
+    private fun row(icon: Int, name: String, value: String?, onClick: () -> Unit) = body.addView(context.row {
         minimumHeight = dp(56)
         setPadding(dp(16), 0, dp(16), 0)
         background = context.ripple(null, 0)
         addView(context.icon(icon), lp(24, 24, end = 16))
         addView(context.label(name, 16), lp(0, WRAP, 1f))
-        n?.let { addView(context.secondary("%,d".format(it), 15), lp(WRAP, WRAP, end = 8)) }
+        value?.let { addView(context.secondary(it, 15), lp(WRAP, WRAP, end = 8)) }
         addView(context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)), lp(24, 24))
         asButton(); setOnClickListener { onClick() }
-    }, body.lp(MATCH, WRAP, top = top))
+    }, body.lp(MATCH, WRAP))
 
     private fun strip(cards: List<View>) = context.chipRow(cards)
 

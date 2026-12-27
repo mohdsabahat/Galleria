@@ -52,6 +52,9 @@ class PhotoGridAdapter(
     /** Set to show a face in place of a photo's picture. */
     var face: ((id: Long) -> FaceRef?)? = null
 
+    /** A few words in the corner of a tile. */
+    var note: ((id: Long) -> String)? = null
+
     /** What a screen reader says for a photo. */
     var describe: ((index: Int) -> String)? = null
 
@@ -114,6 +117,7 @@ class PhotoGridAdapter(
         if (id == null) {
             holder.id = -1L
             v.video = false
+            v.note = null
             v.mark = 0
             v.setImageDrawable(null)
             v.visibility = View.INVISIBLE
@@ -121,6 +125,7 @@ class PhotoGridAdapter(
         }
         v.visibility = View.VISIBLE
         v.video = id in Videos
+        v.note = note?.invoke(id)
         v.contentDescription = describe?.invoke(position - pad) ?: v.context.getString(R.string.photo_number, position - pad + 1)
         holder.id = id
         show(holder)

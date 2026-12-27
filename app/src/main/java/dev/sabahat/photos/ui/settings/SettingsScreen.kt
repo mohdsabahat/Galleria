@@ -102,7 +102,6 @@ class StoragePage(shell: AppShell) : PageScreen(shell, shell.context.getString(R
         add(model)
         add(fact(context.getString(R.string.thumbnail_cache), "–"))
         add(context.button(context.getString(R.string.clear_cache), primary = false) { shell.notBuilt() }, top = 12)
-        body.addView(settingRow(R.drawable.ic_copies, context.getString(R.string.exact_copies), context.getString(R.string.exact_copies_about)) { shell.push(AllCopiesScreen(shell)) }, body.lp(MATCH, WRAP, top = 16))
         Indexer.listener = tell
         show()
     }

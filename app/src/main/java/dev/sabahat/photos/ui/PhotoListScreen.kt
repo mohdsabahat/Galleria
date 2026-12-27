@@ -6,6 +6,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.FaceRef
+import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.ui.dock.DockView
 import dev.sabahat.photos.ui.grid.HeaderOverlay
 import dev.sabahat.photos.ui.grid.PhotoGridAdapter
@@ -30,6 +31,9 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
     /** For a person: the face the viewer points out. */
     protected var outline: ((Long) -> FaceRef?)? = null
 
+    /** A few words on each tile, such as its size. */
+    protected var tileNote: ((Long) -> String)? = null
+
     init {
         setBackgroundColor(context.getColor(R.color.background))
         isClickable = true
@@ -41,7 +45,7 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
 
     protected fun show(ids: LongArray) {
         shown = ids
-        rv.showPhotos(shell, ids, selection::tap, tileFace, outline)
+        rv.showPhotos(shell, ids, selection::tap, tileFace, outline, tileNote)
         if (selection.active) selection.mark(rv)
     }
 
@@ -99,11 +103,13 @@ fun photoGrid(shell: AppShell): RecyclerView {
 
 fun RecyclerView.showPhotos(
     shell: AppShell, all: LongArray, tap: (Long) -> Boolean = { false },
-    tileFace: ((Long) -> FaceRef?)? = null, outline: ((Long) -> FaceRef?)? = null,
+    tileFace: ((Long) -> FaceRef?)? = null, outline: ((Long) -> FaceRef?)? = null, note: ((Long) -> String)? = null,
 ) {
     val ids = all.filterNot(shell::isTrashed).toLongArray()
     lateinit var photos: PhotoGridAdapter
     photos = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { if (!tap(ids[it])) shell.openViewer(ids, it, photos.tiles(this), outline = outline) }
     photos.face = tileFace
+    photos.note = note
+    if (note != null) photos.describe = { context.getString(R.string.name_and_count, context.getString(if (ids[it] in Videos) R.string.video_number else R.string.photo_number, it + 1), note(ids[it])) }
     adapter = photos
 }
