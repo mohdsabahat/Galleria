@@ -21,7 +21,7 @@ import kotlin.math.sqrt
 
 /** People tab: bubbles or small cards (remembered), the review card, and the opt-in page when grouping is off. */
 class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
-    private val header = HeaderOverlay(context, "People", onPhotos = false)
+    private val header = HeaderOverlay(context, context.getString(R.string.people), onPhotos = false)
     private val body = context.column {}
     private val scroll = ScrollView(context).apply { clipToPadding = false; isFillViewport = true; addView(body, LayoutParams(MATCH, WRAP)) }
     private val map = PanView(context)
@@ -34,12 +34,12 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         addView(scroll, LayoutParams(MATCH, MATCH))
         addView(map, LayoutParams(MATCH, MATCH))
         addView(header, LayoutParams(MATCH, WRAP))
-        switch = header.addAction(R.drawable.ic_cards, "Show as grid") {
+        switch = header.addAction(R.drawable.ic_cards, context.getString(R.string.show_as_grid)) {
             bubbles = !bubbles
             shell.prefs.edit().putBoolean("people_bubbles", bubbles).apply()
             fill()
         }
-        header.addAction(R.drawable.ic_settings, "Settings") { shell.push(SettingsScreen(shell)) }
+        header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
         questions = questionCard()
         addView(questions, fp(MATCH, WRAP, start = 16, end = 16))
         fill()
@@ -55,10 +55,10 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         scroll.visibility = if (on && bubbles) View.GONE else View.VISIBLE
         questions.visibility = if (on) View.VISIBLE else View.GONE
         placeInsets()
-        header.setSubtitle(if (on) "Sample data" else "")
+        header.setSubtitle(if (on) context.getString(R.string.sample_data) else "")
         if (!on) { fillOptIn(); return }
         (switch as ImageView).setImageResource(if (bubbles) R.drawable.ic_cards else R.drawable.ic_bubbles)
-        switch.contentDescription = if (bubbles) "Show as grid" else "Show as bubbles"
+        switch.contentDescription = context.getString(if (bubbles) R.string.show_as_grid else R.string.show_as_bubbles)
 
         val people = shell.samples.people
         if (bubbles) { map.addView(BubbleCloud(shell, people, map, ::open)) } else fillCards(people)
@@ -70,8 +70,8 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         setPadding(dp(16), dp(10), dp(12), dp(10))
         minimumHeight = dp(64)
         addView(context.column {
-            addView(context.label("4 quick questions", 15, bold = true))
-            addView(context.secondary("Are these the same person?"))
+            addView(context.label(resources.getQuantityString(R.plurals.quick_questions, 4, 4), 15, bold = true))
+            addView(context.secondary(context.getString(R.string.same_person_question)))
         }, lp(0, WRAP, 1f))
         addView(context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)))
         asButton()
@@ -95,8 +95,8 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
                         }
                         addView(photo, lp(MATCH, 140))
                         addView(context.label(p.name, 14, bold = true).singleLine(), lp(WRAP, WRAP, top = 6))
-                        addView(context.secondary("${p.count} photos").singleLine())
-                        contentDescription = "${p.name}, ${p.count} photos"
+                        addView(context.secondary(resources.getQuantityString(R.plurals.photo_count, p.count, p.count)).singleLine())
+                        contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
                         asButton()
                         setOnClickListener { open(p) }
                     }, lp(0, WRAP, 1f, start = 4, end = 4))
@@ -111,10 +111,10 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
             gravity = Gravity.CENTER
             setPadding(dp(32), dp(48), dp(32), dp(48))
             addView(context.icon(R.drawable.ic_people), lp(48, 48))
-            addView(context.label("Group photos by face", 20, bold = true).apply { gravity = Gravity.CENTER }, lp(WRAP, WRAP, top = 12))
-            addView(context.secondary("Finds the people in your photos so you can name them and search for them. Everything stays on this phone.", 15).apply { gravity = Gravity.CENTER }, lp(WRAP, WRAP, top = 8, bottom = 24))
-            addView(context.button("Turn on") { shell.prefs.edit().putBoolean(PREF_GROUPING, true).apply(); fill() })
-            addView(context.secondary("Needs a one-time 2.5 MB download", 13), lp(WRAP, WRAP, top = 12))
+            addView(context.label(context.getString(R.string.group_by_face), 20, bold = true).apply { gravity = Gravity.CENTER }, lp(WRAP, WRAP, top = 12))
+            addView(context.secondary(context.getString(R.string.group_by_face_about), 15).apply { gravity = Gravity.CENTER }, lp(WRAP, WRAP, top = 8, bottom = 24))
+            addView(context.button(context.getString(R.string.turn_on)) { shell.prefs.edit().putBoolean(PREF_GROUPING, true).apply(); fill() })
+            addView(context.secondary(context.getString(R.string.needs_download), 13), lp(WRAP, WRAP, top = 12))
         }, LinearLayout.LayoutParams(MATCH, 0, 1f))
     }
 
@@ -170,7 +170,7 @@ class BubbleCloud(shell: AppShell, private val people: List<Person>, private val
                     shell.loader.into(this, p.ids.last(), size)
                 }, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
                 addView(context.label(p.name, 13, bold = true).singleLine().apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
-                contentDescription = "${p.name}, ${p.count} photos"
+                contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
                 asButton()
                 setOnClickListener { onOpen(p) }
             })

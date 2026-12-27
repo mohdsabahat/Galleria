@@ -1,9 +1,14 @@
 package dev.sabahat.photos.ui.viewer
 
+import android.animation.ValueAnimator
 import android.content.ContentUris
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import android.provider.MediaStore
 import android.view.GestureDetector
 import android.view.Gravity
@@ -13,6 +18,10 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.view.doOnPreDraw
+import androidx.dynamicanimation.animation.FloatValueHolder
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSnapHelper
 import androidx.recyclerview.widget.PagerSnapHelper
@@ -28,9 +37,15 @@ import kotlin.math.sqrt
 
 /**
  * Photo viewer, always black. Works: swiping, zoom, the thumbnail strip, tap to hide the controls, swipe up for
- * details, swipe down to close. Design only: every action and copies. The photo growing from its tile is M2.1.
+ * details, swipe down to close. It grows out of the tapped tile and shrinks back into it ([tiles]).
+ * Design only: every action and copies.
  */
-class ViewerScreen(private val shell: AppShell, private val ids: LongArray, private var index: Int) : Screen(shell.context) {
+class ViewerScreen(
+    private val shell: AppShell,
+    private val ids: LongArray,
+    private var index: Int,
+    private val tiles: TileSource? = null,
+) : Screen(shell.context) {
     override val darkTop = true
     private val worker = Executors.newSingleThreadExecutor()
     private var closed = false
@@ -45,7 +60,7 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
     private val strip = RecyclerView(context)
     private val header = HeaderOverlay(context, "", onPhotos = true, onBack = { shell.pop() })
     private val bottomBar = context.column { setBackgroundColor(0xCC000000.toInt()); isClickable = true }
-    private val copies = context.label("2 copies · sample", 13, Color.WHITE, bold = true)
+    private val copies = context.label(resources.getQuantityString(R.plurals.copies_sample, 2, 2), 13, Color.WHITE, bold = true)
     private var details: PhotoDetails? = null
     private var chrome = true
     private var favourite = false
@@ -53,6 +68,13 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
     private val thumb = dp(46)
 
     private var fingers = 0 // most fingers down at once in this gesture
+
+    private val backdrop = ColorDrawable(Color.BLACK)
+    private val hero = HeroView(context)
+    private var progress = 1f                    // 0 = in the tile, 1 = open
+    private var spring: SpringAnimation? = null
+    private var hiddenTile: View? = null
+    private var afterClose: (() -> Unit)? = null
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean { toggleChrome(); return true }
@@ -67,7 +89,7 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
     private fun current(): ZoomImageView? = pager.findViewHolderForAdapterPosition(index)?.itemView as? ZoomImageView
 
     init {
-        setBackgroundColor(Color.BLACK)
+        background = backdrop
         isClickable = true
         pager.apply {
             layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
@@ -98,6 +120,8 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
             })
         }
         addView(pager, LayoutParams(MATCH, MATCH))
+        addView(hero, LayoutParams(MATCH, MATCH))
+        hero.visibility = View.GONE
 
         copies.apply {
             gravity = Gravity.CENTER
@@ -107,7 +131,7 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
             asButton()
             setOnClickListener { shell.push(CopiesScreen(shell, ids[index])) }
         }
-        header.addAction(R.drawable.ic_info, "Details") { showDetails() }
+        header.addAction(R.drawable.ic_info, context.getString(R.string.details)) { showDetails() }
 
         header.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xE6000000.toInt(), 0xCC000000.toInt(), 0),
@@ -117,15 +141,15 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
             addView(View(context).apply { background = context.rounded(0, 2, Color.WHITE) }, LayoutParams(thumb, MATCH, Gravity.CENTER)) // current photo
         }, bottomBar.lp(MATCH, 58, top = 8))
         fun action(icon: Int, name: String, color: Int = Color.WHITE, onClick: () -> Unit) = context.iconAction(icon, name, color, onClick)
-        val fav = action(R.drawable.ic_heart, "Favourite") { toggleFavourite() }
+        val fav = action(R.drawable.ic_heart, context.getString(R.string.favourite)) { toggleFavourite() }
         heart = fav.getChildAt(0) as ImageView
         bottomBar.addView(context.row {
             listOf(
-                action(R.drawable.ic_share, "Share") { shell.notBuilt() },
+                action(R.drawable.ic_share, context.getString(R.string.share)) { shell.notBuilt() },
                 fav,
-                action(R.drawable.ic_edit, "Edit in") { shell.notBuilt() },
-                action(R.drawable.ic_open, "Open with") { shell.notBuilt() },
-                action(R.drawable.ic_delete, "Delete", 0xFFFF6B5E.toInt()) { shell.notBuilt() },
+                action(R.drawable.ic_edit, context.getString(R.string.edit_in)) { shell.notBuilt() },
+                action(R.drawable.ic_open, context.getString(R.string.open_with)) { shell.notBuilt() },
+                action(R.drawable.ic_delete, context.getString(R.string.delete), 0xFFFF6B5E.toInt()) { shell.notBuilt() },
             ).forEach { addView(it, lp(0, WRAP, 1f)) }
         }, bottomBar.lp(MATCH, WRAP, start = 4, end = 4, top = 4))
         addView(bottomBar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
@@ -140,6 +164,64 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
                 centreStrip()
             }
         }
+    }
+
+    // ---------------------------------------------------------------- open from and close into the tile
+
+    override fun animateIn(): Boolean {
+        val tile = tiles?.tile(ids[index]) ?: return false
+        val bmp = shell.loader.cachedAnySize(ids[index]) ?: return false
+        if (!ValueAnimator.areAnimatorsEnabled()) return false
+        showProgress(0f) // nothing of the viewer shows before the first frame of the flight
+        doOnPreDraw { if (!closing) fly(bmp, tile, 1f) }
+        return true
+    }
+
+    override fun animateOut(done: () -> Unit): Boolean {
+        if (current()?.isZoomed == true || !ValueAnimator.areAnimatorsEnabled()) return false
+        val tile = tiles?.tile(ids[index])?.takeIf { it.isShown && onScreen(it) } ?: return false
+        val bmp = (current()?.drawable as? BitmapDrawable)?.bitmap ?: shell.loader.cachedAnySize(ids[index]) ?: return false
+        afterClose = done
+        fly(bmp, tile, 0f)
+        return true
+    }
+
+    private fun onScreen(tile: View) = tile.getGlobalVisibleRect(Rect())
+
+    /** One spring for both directions, so closing during the opening turns round where it is. */
+    private fun fly(bmp: Bitmap, tile: View, target: Float) {
+        val at = IntArray(2).also(tile::getLocationInWindow)
+        val origin = IntArray(2).also(::getLocationInWindow)
+        val left = (at[0] - origin[0]).toFloat()
+        val top = (at[1] - origin[1]).toFloat()
+        if (hiddenTile !== tile) { hiddenTile?.alpha = 1f; hiddenTile = tile; tile.alpha = 0f }
+        hero.set(bmp, RectF(left, top, left + tile.width, top + tile.height))
+        hero.visibility = View.VISIBLE
+        showProgress(progress)
+        spring?.cancel()
+        spring = SpringAnimation(FloatValueHolder(progress)).apply {
+            spring = SpringForce(target).setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY).setStiffness(STIFFNESS)
+            setMinimumVisibleChange(0.002f)
+            addUpdateListener { _, v, _ -> showProgress(v.coerceIn(0f, 1f)) }
+            addEndListener { _, canceled, _, _ -> if (!canceled) land(target) }
+            start()
+        }
+    }
+
+    private fun showProgress(p: Float) {
+        progress = p
+        hero.progress = p
+        backdrop.alpha = (p * 255).toInt()
+        pager.alpha = 0f
+        if (chrome) listOf(header, bottomBar, copies).forEach { it.alpha = p }
+    }
+
+    private fun land(target: Float) {
+        hiddenTile?.alpha = 1f
+        hiddenTile = null
+        if (target == 0f) { afterClose?.invoke(); return }
+        pager.alpha = 1f
+        hero.visibility = View.GONE
     }
 
     /** For [ZoomDemo]. */
@@ -180,6 +262,7 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
     }
 
     private fun toggleChrome() {
+        if (spring?.isRunning == true) return
         chrome = !chrome
         listOf(header, bottomBar, copies).forEach { v ->
             v.animate().cancel()
@@ -190,24 +273,24 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
 
     private fun showDetails() {
         val d = details ?: return
-        shell.push(Sheet(shell, "Details") { _ ->
+        shell.push(Sheet(shell, context.getString(R.string.details)) { _ ->
             fun line(name: String, value: String) = addView(context.column {
                 addView(context.secondary(name, 12))
                 addView(context.label(value, 15))
             }, lp(MATCH, WRAP, start = 20, end = 20, top = 10))
-            line("Date", "${d.date}, ${d.time}")
-            line("File", d.name)
-            line("Size", "${d.size} · ${d.pixels}")
-            line("Folder", d.folder)
-            line("Place", "Comes with Places")
-            line("People", "Comes with People")
+            line(context.getString(R.string.date), context.getString(R.string.date_and_time, d.date, d.time))
+            line(context.getString(R.string.file), d.name)
+            line(context.getString(R.string.size), context.getString(R.string.size_and_pixels, d.size, d.pixels))
+            line(context.getString(R.string.folder), d.folder)
+            line(context.getString(R.string.place), context.getString(R.string.comes_with_places))
+            line(context.getString(R.string.people), context.getString(R.string.comes_with_people))
             addView(View(context).apply { setBackgroundColor(context.getColor(R.color.dock_outline)) }, lp(MATCH, 1, top = 16, bottom = 4))
             addView(context.row {
                 gravity = Gravity.TOP
                 listOf(
-                    R.drawable.ic_wallpaper to "Wallpaper", R.drawable.ic_print to "Print",
-                    R.drawable.ic_location_off to "Remove location", R.drawable.ic_pin to "Pin an app",
-                ).forEach { (icon, name) -> addView(context.iconAction(icon, name) { shell.notBuilt() }, lp(0, WRAP, 1f)) }
+                    R.drawable.ic_wallpaper to R.string.wallpaper, R.drawable.ic_print to R.string.print,
+                    R.drawable.ic_location_off to R.string.remove_location, R.drawable.ic_pin to R.string.pin_an_app,
+                ).forEach { (icon, name) -> addView(context.iconAction(icon, context.getString(name)) { shell.notBuilt() }, lp(0, WRAP, 1f)) }
             }, lp(MATCH, WRAP, start = 8, end = 8))
         })
     }
@@ -225,6 +308,12 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
         worker.shutdownNow()
     }
 
+    override fun onDetachedFromWindow() {
+        spring?.cancel()
+        hiddenTile?.alpha = 1f
+        super.onDetachedFromWindow()
+    }
+
     // ----------------------------------------------------------------
 
     private class Holder(val image: ImageView) : RecyclerView.ViewHolder(image)
@@ -236,7 +325,7 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
         })
         override fun onBindViewHolder(h: Holder, position: Int) {
             val id = ids[position]
-            h.image.contentDescription = "Photo ${position + 1} of ${ids.size}"
+            h.image.contentDescription = context.getString(R.string.photo_of, position + 1, ids.size)
             h.image.tag = id
             val image = h.image as ZoomImageView
             image.show(shell.loader.cachedAnySize(id))
@@ -276,13 +365,20 @@ class ViewerScreen(private val shell: AppShell, private val ids: LongArray, priv
     }
 }
 
+/** Finds the grid tile the viewer can grow out of. */
+fun interface TileSource {
+    fun tile(id: Long): View?
+}
+
+private const val STIFFNESS = 380f
+
 /** Identical files: thumbnail and location of each. Tapping one opens it; closing it comes back here. */
-class CopiesScreen(shell: AppShell, id: Long) : PageScreen(shell, "Exact copies", "Sample data") {
+class CopiesScreen(shell: AppShell, id: Long) : PageScreen(shell, shell.context.getString(R.string.exact_copies), shell.context.getString(R.string.sample_data)) {
     init {
         val folders = listOf("DCIM/Camera/", "Pictures/WhatsApp Images/")
         var keep = 0
         val marks = ArrayList<TextView>()
-        fun refresh() = marks.forEachIndexed { i, m -> m.setChipSelected(i == keep); m.text = if (i == keep) "Keep" else "Delete" }
+        fun refresh() = marks.forEachIndexed { i, m -> m.setChipSelected(i == keep); m.text = context.getString(if (i == keep) R.string.keep else R.string.delete) }
         folders.forEachIndexed { i, folder ->
             add(context.row {
                 minimumHeight = dp(88)
@@ -294,16 +390,16 @@ class CopiesScreen(shell: AppShell, id: Long) : PageScreen(shell, "Exact copies"
                 }, lp(72, 72))
                 addView(context.column {
                     addView(context.label(folder, 15))
-                    addView(context.secondary("Tap to view"))
+                    addView(context.secondary(context.getString(R.string.tap_to_view)))
                 }, lp(0, WRAP, 1f, start = 14, end = 8))
                 addView(context.chip("") { keep = i; refresh() }.also { marks += it })
-                contentDescription = "Copy in $folder"
+                contentDescription = context.getString(R.string.copy_in, folder)
                 asButton()
                 setOnClickListener { shell.openViewer(longArrayOf(id), 0) }
             }, top = if (i == 0) 8 else 4)
         }
         refresh()
-        add(context.button("Keep one, delete the rest", primary = false) { shell.notBuilt() }.apply { setTextColor(context.getColor(R.color.delete)) }, top = 20)
-        add(context.secondary("Deleted copies go to Android's trash. Android asks you to confirm first."), top = 10)
+        add(context.button(context.getString(R.string.keep_one), primary = false) { shell.notBuilt() }.apply { setTextColor(context.getColor(R.color.delete)) }, top = 20)
+        add(context.secondary(context.getString(R.string.trash_note)), top = 10)
     }
 }

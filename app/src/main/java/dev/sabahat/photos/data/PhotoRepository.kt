@@ -9,16 +9,25 @@ import java.time.ZoneId
 class Photos(val ids: LongArray, val months: IntArray) {
     val size get() = ids.size
 
+    fun sameAs(other: Photos) = ids.contentEquals(other.ids) && months.contentEquals(other.months)
+
+    /** Up to [limit] photos, newest first, that [other] does not have. */
+    fun newestNotIn(other: Photos, limit: Int): List<Long> {
+        val known = other.ids.copyOf().apply { sort() }
+        return ids.indices.reversed().asSequence().map { ids[it] }.filter { known.binarySearch(it) < 0 }.take(limit).toList()
+    }
+
     /** Repeat the list to [count] items. Only for the speed test (see tools/bench-scroll.sh). */
     fun cycled(count: Int) = Photos(LongArray(count) { ids[it % ids.size] }, IntArray(count) { months[it % months.size] })
 }
 
 class PhotoRepository(private val cr: ContentResolver) {
 
-    fun load(): Photos {
+    /** Null when MediaStore could not be read. */
+    fun load(): Photos? {
         val m = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val rows = ArrayList<LongArray>(8192) // [time ms, id]
-        cr.query(
+        val cursor = cr.query(
             m,
             arrayOf(
                 MediaStore.Images.Media._ID,
@@ -28,7 +37,8 @@ class PhotoRepository(private val cr: ContentResolver) {
             null,
             null,
             null,
-        )?.use { c ->
+        ) ?: return null
+        cursor.use { c ->
             while (c.moveToNext()) {
                 val taken = c.getLong(1)
                 val time = if (taken > 0) taken else c.getLong(2) * 1000

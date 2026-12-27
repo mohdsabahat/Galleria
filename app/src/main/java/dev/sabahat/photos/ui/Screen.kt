@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ScrollView
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.ui.grid.HeaderOverlay
 
 /** One full screen. The shell tells it how much the system bars, the keyboard and the dock cover. */
@@ -19,6 +20,15 @@ abstract class Screen(context: Context) : FrameLayout(context) {
     override fun dispatchTouchEvent(e: MotionEvent) = !closing && super.dispatchTouchEvent(e)
 
     open fun onInsets(top: Int, bottom: Int) {}
+
+    /** The library changed. [visible]: this screen is on top, so it is worth animating. */
+    open fun onPhotos(photos: Photos, visible: Boolean) {}
+
+    /** Own entrance. False: the shell fades the screen in. */
+    open fun animateIn() = false
+
+    /** Own exit, ending with [done]. False: the shell fades the screen out. */
+    open fun animateOut(done: () -> Unit) = false
 
     /** Return true when the back press was used inside the screen. */
     open fun onBack() = false

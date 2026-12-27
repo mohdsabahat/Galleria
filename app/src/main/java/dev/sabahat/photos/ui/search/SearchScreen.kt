@@ -17,7 +17,7 @@ import dev.sabahat.photos.ui.settings.SettingsScreen
 /** Search tab: field, filter chips, recent searches and suggestions; while typing, what was understood and the results. */
 class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
     private val field = EditText(context).apply {
-        hint = "Search people, places, dates"
+        hint = context.getString(R.string.search_hint)
         setHintTextColor(context.getColor(R.color.text_secondary))
         background = null
         textSize = 16f
@@ -26,7 +26,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         maxLines = 1
         setPadding(dp(12), 0, dp(4), 0)
     }
-    private val clear = context.iconButton(R.drawable.ic_close, "Clear") { field.setText("") }
+    private val clear = context.iconButton(R.drawable.ic_close, context.getString(R.string.clear)) { field.setText("") }
     private val start = context.column {}
     private val startScroll = ScrollView(context).apply { clipToPadding = false; addView(start, LayoutParams(MATCH, WRAP)) }
     private val understood = LinearLayout(context)
@@ -34,6 +34,8 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
     private val top = context.column {}
     private val page = context.column {}
     private val recent = arrayListOf("goa", "person 3", "march 2024", "screenshots")
+
+    private val types = resources.getStringArray(R.array.photo_types).toList()
 
     private class Term(val text: String, val icon: Int)
 
@@ -47,7 +49,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         }
         top.addView(context.row {
             addView(box, lp(0, 56, 1f))
-            addView(context.iconButton(R.drawable.ic_settings, "Settings") { shell.push(SettingsScreen(shell)) }, lp(48, 48, start = 4))
+            addView(context.iconButton(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }, lp(48, 48, start = 4))
         }, top.lp(MATCH, 56, start = 16, end = 8, top = 8))
         page.addView(top, page.lp(MATCH, WRAP))
         page.addView(understood, page.lp(MATCH, WRAP))
@@ -67,14 +69,14 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
 
     private fun fillStart() {
         start.removeAllViews()
-        start.addView(context.chipRow(listOf(
-            "People" to R.drawable.ic_people, "Places" to R.drawable.ic_places, "Dates" to R.drawable.ic_calendar, "Types" to R.drawable.ic_type,
-        ).map { (name, icon) -> context.chip(name, iconRes = icon) { pick(name) } }), start.lp(MATCH, WRAP, top = 8))
+        start.addView(context.chipRow(Filter.entries.map { f ->
+            context.chip(context.getString(f.title), iconRes = f.icon) { pick(f) }
+        }), start.lp(MATCH, WRAP, top = 8))
 
         if (recent.isNotEmpty()) {
             start.addView(context.row {
-                addView(context.sectionTitle("Recent searches"), lp(0, WRAP, 1f))
-                addView(context.button("Clear all", primary = false) { recent.clear(); fillStart() }.apply { background = context.ripple(null) })
+                addView(context.sectionTitle(context.getString(R.string.recent_searches)), lp(0, WRAP, 1f))
+                addView(context.button(context.getString(R.string.clear_all), primary = false) { recent.clear(); fillStart() }.apply { background = context.ripple(null) })
             }, start.lp(MATCH, WRAP, start = 16, top = 12))
             start.addView(context.chipRow(recent.toList().map { r ->
                 // Two targets in one pill: the text searches, the cross removes.
@@ -86,14 +88,14 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
                         setPadding(dp(14), 0, dp(4), 0)
                         asButton(); setOnClickListener { search(r) }
                     }, lp(WRAP, 48))
-                    addView(context.iconButton(R.drawable.ic_close, "Remove $r") { recent.remove(r); fillStart() }.apply {
+                    addView(context.iconButton(R.drawable.ic_close, context.getString(R.string.remove_item, r)) { recent.remove(r); fillStart() }.apply {
                         scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(14), dp(16), dp(14), dp(16)); background = null
                     }, lp(44, 48))
                 }
             }), start.lp(MATCH, WRAP))
         }
 
-        start.addView(context.sectionTitle("Suggestions"), start.lp(MATCH, WRAP, start = 16, end = 16, top = 16, bottom = 8))
+        start.addView(context.sectionTitle(context.getString(R.string.suggestions)), start.lp(MATCH, WRAP, start = 16, end = 16, top = 16, bottom = 8))
         val s = shell.samples
         val items = s.places.take(2).map { it.name to it.ids.last() } + s.people.take(4).map { it.name to it.ids.last() } + s.places.drop(2).take(2).map { it.name to it.ids.last() }
         items.chunked(4).forEach { four ->
@@ -114,16 +116,16 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
                 }
             }, start.lp(MATCH, WRAP, start = 12, end = 12, bottom = 14))
         }
-        start.addView(context.secondary("Sample data"), start.lp(WRAP, WRAP, start = 16))
+        start.addView(context.secondary(context.getString(R.string.sample_data)), start.lp(WRAP, WRAP, start = 16))
     }
 
     /** A filter chip opens the list of things to pick from. */
-    private fun pick(kind: String) = shell.push(Sheet(shell, kind) { _ ->
-        val options = when (kind) {
-            "People" -> shell.samples.people.map { it.name }
-            "Places" -> shell.samples.places.map { it.name }
-            "Dates" -> listOf("Today", "This week", "This month", "This year", "Last year")
-            else -> TYPES
+    private fun pick(filter: Filter) = shell.push(Sheet(shell, context.getString(filter.title)) { _ ->
+        val options = when (filter) {
+            Filter.PEOPLE -> shell.samples.people.map { it.name }
+            Filter.PLACES -> shell.samples.places.map { it.name }
+            Filter.DATES -> resources.getStringArray(R.array.date_ranges).toList()
+            Filter.TYPES -> types
         }
         options.forEach { o ->
             addView(context.label(o, 16).apply {
@@ -144,7 +146,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         Term(t, when {
             shell.samples.people.any { it.name.equals(t, true) || it.relation.equals(t, true) } -> R.drawable.ic_people
             shell.samples.places.any { it.name.equals(t, true) } -> R.drawable.ic_places
-            TYPES.any { it.equals(t, true) } -> R.drawable.ic_type
+            types.any { it.equals(t, true) } -> R.drawable.ic_type
             t.any { it.isDigit() } || t.startsWith("this ", true) || t.startsWith("last ", true) || t.equals("today", true) -> R.drawable.ic_calendar
             else -> R.drawable.ic_search
         })
@@ -163,10 +165,10 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         understood.addView(context.chipRow(terms.map { t ->
             context.chip(t.text, selected = true, iconRes = t.icon, trailing = R.drawable.ic_close) {
                 search(terms.filter { it !== t }.joinToString(" and ") { it.text })
-            }.apply<TextView> { contentDescription = "${t.text}, remove" }
+            }.apply<TextView> { contentDescription = context.getString(R.string.item_remove, t.text) }
         }), understood.lp(MATCH, WRAP, top = 4))
         val ids = shell.samples.people[terms.size % 5 + 1].ids // the search itself comes with M5.1
-        understood.addView(context.secondary("${ids.size} photos match all of these · sample data"), understood.lp(WRAP, WRAP, start = 16, bottom = 8))
+        understood.addView(context.secondary(resources.getQuantityString(R.plurals.matches, ids.size, ids.size)), understood.lp(WRAP, WRAP, start = 16, bottom = 8))
         results.showPhotos(shell, ids)
     }
 
@@ -182,5 +184,8 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         results.setPadding(0, 0, 0, bottom)
     }
 
-    private companion object { val TYPES = listOf("Screenshots", "Selfies", "Videos", "Nature", "Favourites") }
+    private enum class Filter(val title: Int, val icon: Int) {
+        PEOPLE(R.string.people, R.drawable.ic_people), PLACES(R.string.places, R.drawable.ic_places),
+        DATES(R.string.dates, R.drawable.ic_calendar), TYPES(R.string.types, R.drawable.ic_type),
+    }
 }

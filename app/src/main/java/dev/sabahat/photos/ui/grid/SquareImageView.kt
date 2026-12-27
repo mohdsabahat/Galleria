@@ -13,12 +13,13 @@ class SquareImageView(context: Context) : ImageView(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
         super.onMeasure(widthMeasureSpec, if (side > 0) MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY) else widthMeasureSpec)
 
-    /** Cut off by the right edge during a pinch: the rest is drawn on the next row. */
+    /** Cut off by the right edge while tiles flow: the rest is drawn on the next row. */
     var wraps = false
 
     fun resetTransform() {
         scaleX = 1f; scaleY = 1f
         translationX = 0f; translationY = 0f
+        alpha = 1f
         wraps = false
     }
 }

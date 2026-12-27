@@ -7,7 +7,7 @@ Tiny, fast, offline Android photo gallery (faces, places, text search). Personal
 2. Scrolling speed and APK size beat decoration. Never trade them.
 3. Ask before adding a feature, a library >200 KB, or any network call.
 4. **No Google Play services / Play Store dependencies.** Use bundled or open-source libs only.
-5. Visual design is not approved; `design/prototype.html` is for behaviour only.
+5. The native screens on `main` are the approved design (2026-12-27); `design/prototype.html` is for behaviour only.
 6. App name lives in one string resource; package ID must not contain the name.
 
 ## Stack

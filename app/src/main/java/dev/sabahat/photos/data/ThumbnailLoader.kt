@@ -91,6 +91,9 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
         if (bmp == null) view.tag = load(id, size) { view.setImageBitmap(it) }
     }
 
+    /** Blocking: have [id] in memory before it is first shown. Not for the main thread. */
+    fun prime(id: Long) = run(Task(id, sizePx, 1, seq.incrementAndGet(), null))
+
     /** Replace the current preload window. Stale preloads are dropped. */
     fun setPreload(ids: List<Long>) {
         queue.removeIf { if (it.priority == 1) { inFlightPreloads.remove(it.id); true } else false }

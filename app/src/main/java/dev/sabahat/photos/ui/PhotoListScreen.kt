@@ -22,7 +22,7 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
         addView(rv, LayoutParams(MATCH, MATCH))
         addView(header, LayoutParams(MATCH, WRAP))
         show(ids)
-        header.addAction(R.drawable.ic_settings, "Settings") { shell.push(SettingsScreen(shell)) }
+        header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
     }
 
     protected fun show(ids: LongArray) = rv.showPhotos(shell, ids)
@@ -59,5 +59,7 @@ fun photoGrid(shell: AppShell): RecyclerView {
 }
 
 fun RecyclerView.showPhotos(shell: AppShell, ids: LongArray) {
-    adapter = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { shell.openViewer(ids, it) }
+    lateinit var photos: PhotoGridAdapter
+    photos = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { shell.openViewer(ids, it, photos.tiles(this)) }
+    adapter = photos
 }
