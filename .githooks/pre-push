@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Stops a push to main without a version bump. Turn on once per clone: git config core.hooksPath .githooks
+while read -r _ local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = refs/heads/main ] && [ "$local_sha" = "$(git rev-parse HEAD)" ]; then
+    bash tools/check-version.sh "$remote_sha" || exit 1
+  fi
+done

@@ -17,8 +17,7 @@
 Themed icon, copies of a video, the look of the copies list in the light theme, Developer mode > Load file.
 
 ## Next step
-1. Approve the model download and face opt-in (branch `feature/model-download`, D-64; tested on the phone from "Download and turn on").
-2. M3.2 Places: decide whether map and town list are bundled (measured: about 0.5 MB, 0.75 MB with states of every country) or downloaded.
+Approve the map-like Places background and the version check (branch `feature/places-map-look`, 0.2.0). Then M4.1 face grouping and review (M3.2 deferred, D-65).
 
 ## GitHub
 `main` pushed to github.com/mohdsabahat/Galleria; the build passes. No release yet: the signing secrets are not set (D-14).
