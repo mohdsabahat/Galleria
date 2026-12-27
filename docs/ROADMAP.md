@@ -27,7 +27,7 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☑ Videos in the library grid, clean copy, save folder, video auto-hide and zoom (D-49 to D-54). Approved, merged
 
 ## M3 Indexing & Places
-- ☐ M3.1 Background, pausable indexer
+- ☑ M3.1 Background, pausable indexer (D-62, D-63). Approved, merged
 - ☐ M3.2 Places: offline map, place groups
 
 ## M4 People

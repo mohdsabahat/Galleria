@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.widget.TextView
 import androidx.core.view.WindowCompat
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.IndexJob
+import dev.sabahat.photos.data.Indexer
 import dev.sabahat.photos.data.PhotoLibrary
 import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.data.ThumbnailLoader
@@ -49,39 +51,48 @@ class MainActivity : Activity() {
         }
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
         val video = Manifest.permission.READ_MEDIA_VIDEO
+        Indexer.init(this)
+        val location = Manifest.permission.ACCESS_MEDIA_LOCATION // for the places; usually granted without a question
+        val also = if (Build.VERSION.SDK_INT >= 33) arrayOf(video, location) else arrayOf(location)
         if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
             showGallery()
-            // Installed before videos were shown: one permission more, asked once.
+            // Installed before videos and places: the missing permissions, asked once.
             val prefs = getSharedPreferences("ui", MODE_PRIVATE)
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(video) != PackageManager.PERMISSION_GRANTED && !prefs.getBoolean("asked_video", false)) {
-                prefs.edit().putBoolean("asked_video", true).apply()
-                requestPermissions(arrayOf(video), 2)
+            val missing = also.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+            if (missing.isNotEmpty() && !prefs.getBoolean("asked_places", false)) {
+                prefs.edit().putBoolean("asked_places", true).apply()
+                requestPermissions(missing.toTypedArray(), 2)
             }
         } else {
-            requestPermissions(if (Build.VERSION.SDK_INT >= 33) arrayOf(permission, video) else arrayOf(permission), 1)
+            requestPermissions(arrayOf(permission, *also), 1)
         }
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
         val granted = results.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        Indexer.poke()
         if (code != 1) shell?.actions?.onResult(code, granted)
         else if (granted) showGallery() else showMessage(R.string.permission_needed)
     }
 
     @Deprecated("Plain Activity: no result launchers")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
-        shell?.actions?.onResult(code, result == RESULT_OK)
+        shell?.actions?.onResult(code, result == RESULT_OK, data?.data)
     }
 
     override fun onStart() {
         super.onStart()
         library?.start()
+        Indexer.colors = loader::addColor
+        if (library != null) Indexer.appShown()
     }
 
     override fun onStop() {
         super.onStop()
         library?.stop()
         shell?.loader?.saveColors()
+        Indexer.appHidden()
+        if (library != null && !Indexer.paused) IndexJob.schedule(this)
     }
 
     override fun onDestroy() {
@@ -91,11 +102,14 @@ class MainActivity : Activity() {
 
     private fun showGallery() {
         library = PhotoLibrary(contentResolver, loader::prime, ::show).also { it.start() }
+        Indexer.colors = loader::addColor
+        Indexer.appShown()
     }
 
     /** The first list builds the app; later ones update it. */
     private fun show(loaded: Photos) {
         if (isDestroyed) return
+        Indexer.poke()
         val stress = intent.getBooleanExtra("stress", false)
         shell?.let { if (!stress) it.updatePhotos(loaded); return }
         if (loaded.size == 0) { showMessage(R.string.no_photos); return }

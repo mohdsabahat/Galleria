@@ -5,4 +5,5 @@ Needs Python 3.10 venv with: torch, timm, onnx, onnxruntime, onnxsim, onnx2tf, t
 3. `quantize.py` → dynamic int8 (2.3 MB). Full int8 fails at runtime (DIV zero-point), don't use.
 4. `embed_cache.py` (embeddings + mirrored), `cluster_faces.py` (grouping v3, see D-19), `contact_sheet.py` (HTML to eyeball).
 5. `pull_sample.sh`, `detect_align.py` (BlazeFace short range, `--tiles` finds ~2x faces), `evaluate.py` → fidelity numbers + `clusters.html` for eyeballing.
+The app's copies of the two models are in `models/` (ignored by git); it accepts them by SHA-256 only (`ml/FaceModels.kt`).
 Photos and crops are personal: keep them out of the repo.

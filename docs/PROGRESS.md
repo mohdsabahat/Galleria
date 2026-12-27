@@ -7,11 +7,17 @@
 - Merged and installed on the phone: name and icon (D-56, D-57), M2.3 exact copies (D-58). Release APK 2.49 MB.
 - Tested on the phone with own test files: pill, list, view and back, delete, Undo, favourite moves, files differing only in location are refused, clean copy lands in `Pictures/Galleria`. Whole library (8,700 items) searched in under 6 s. Scrolling: 1 janky frame of 2,130 at 3 columns, 1 of 2,184 at 6.
 
+## M3.1 indexer (approved, merged)
+- Settings > Storage shows progress, faces and Pause; Developer mode loads or deletes the models. On the phone: models installed by cable, about 180 ms per file, 8,731 files.
+- Checked: face results match `tools/faces` (33 of 36 faces paired, median similarity 0.977, lowest 0.69); location read from a made-up test photo; pause; the charging job when forced.
+- Not checked: the charging job starting by itself on HyperOS; a video with a location; Load file through the file picker; light theme.
+- No photo among the 42 checked carries GPS: check that the camera saves location before M3.2.
+
 ## To check by hand
-Themed icon, copies of a video, the look of the copies list in the light theme.
+Themed icon, copies of a video, the look of the copies list in the light theme, Developer mode > Load file.
 
 ## Next step
-M3.1 background indexer (see D-47).
+Model download and face opt-in, then M3.2 Places.
 
 ## Not in the UI yet
 The handoff's "Later" list (hidden folder, subject lift, clean-up). The map is a plain grid with pins until M3.2.

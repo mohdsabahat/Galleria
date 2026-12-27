@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.util.SparseArray
@@ -34,7 +35,19 @@ class PhotoActions(private val activity: Activity, private val fail: (Int) -> Un
         try { activity.startIntentSenderForResult(sender, code, null, 0, 0, 0) } catch (_: IntentSender.SendIntentException) { onResult(code, false) }
     }
 
-    fun onResult(code: Int, ok: Boolean) { waiting.get(code)?.let { waiting.remove(code); it(ok) } }
+    private var picked: Uri? = null
+
+    fun onResult(code: Int, ok: Boolean, data: Uri? = null) {
+        picked = data
+        waiting.get(code)?.let { waiting.remove(code); it(ok) }
+    }
+
+    /** The owner chooses any file; [done] gets it only when one was chosen. */
+    fun pickFile(done: (Uri) -> Unit) {
+        val code = expect { ok -> picked?.takeIf { ok }?.let(done) }
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        try { activity.startActivityForResult(i, code) } catch (_: Exception) { fail(R.string.no_app) }
+    }
 
     /** Android asks the owner to confirm; [done] runs only when it happened. */
     fun setTrashed(ids: List<Long>, trashed: Boolean, done: () -> Unit) {

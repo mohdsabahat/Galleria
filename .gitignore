@@ -22,3 +22,5 @@ Thumbs.db
 
 # Models are downloaded at runtime, never committed
 *.tflite
+
+__pycache__/

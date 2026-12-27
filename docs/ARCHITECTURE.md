@@ -14,6 +14,6 @@ Single Gradle module `app` to start; split only when it hurts.
 - Photos identified by MediaStore ID in-app, by content fingerprint in backups.
 - Saved files: only through `AppFolder` (Pictures/<app name>, D-51). Files for other apps: `cacheDir/clean` through the FileProvider.
 - Thumbnails: `loadThumbnail` once, disk cache, decode off main thread, cancel off-screen.
-- Indexing: background WorkManager-style job, pausable, lower priority than scrolling.
+- Indexing: `data/Indexer` (one thread, held by the visible app or `IndexJob` while charging), results in `data/IndexDb`; pausable, waits while the screen is touched.
 - Dependencies: minimal; each >200 KB needs approval (DECISIONS).
 - No network except one-time model downloads (hosted on GitHub Release, SHA-256 verified).
