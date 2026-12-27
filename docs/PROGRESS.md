@@ -17,11 +17,15 @@
 Themed icon, copies of a video, the look of the copies list in the light theme, Developer mode > Load file.
 
 ## Next step
-Model download and face opt-in, then M3.2 Places.
+1. Approve the model download and face opt-in (branch `feature/model-download`, D-64; tested on the phone from "Download and turn on").
+2. M3.2 Places: decide whether map and town list are bundled (measured: about 0.5 MB, 0.75 MB with states of every country) or downloaded.
+
+## GitHub
+`main` pushed to github.com/mohdsabahat/Galleria; the build passes. No release yet: the signing secrets are not set (D-14).
 
 ## Not in the UI yet
 The handoff's "Later" list (hidden folder, subject lift, clean-up). The map is a plain grid with pins until M3.2.
 
 ## To do on your side
-- Create a GitHub repo, `git remote add origin ...`, push `main`.
 - For releases, add secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (D-14). Back up the keystore.
+- Turn on the camera's location tag.

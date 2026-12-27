@@ -23,7 +23,7 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
             shell.restart()
         })
         val grouping = Switch(context).apply {
-            isChecked = shell.prefs.getBoolean(PeopleScreen.PREF_GROUPING, true)
+            isChecked = shell.prefs.getBoolean(PeopleScreen.PREF_GROUPING, false)
             isClickable = false
             background = null
             val tint = context.getColor(R.color.text)
@@ -32,16 +32,34 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
         }
         fun row(v: View, top: Int = 0) = body.addView(v, body.lp(MATCH, WRAP, top = top))
         row(settingRow(R.drawable.ic_people, context.getString(R.string.face_grouping), context.getString(R.string.stays_on_phone), grouping) {
-            grouping.toggle()
-            shell.prefs.edit().putBoolean(PeopleScreen.PREF_GROUPING, grouping.isChecked).apply()
-            Indexer.poke()
-            shell.refreshPeople()
+            // Switching on without the models means a download, so that is asked first.
+            if (!grouping.isChecked && !FaceModel.ready(context)) askToDownload(grouping) else {
+                grouping.toggle()
+                shell.prefs.edit().putBoolean(PeopleScreen.PREF_GROUPING, grouping.isChecked).apply()
+                Indexer.poke()
+                shell.refreshPeople()
+            }
         }, top = 16)
         row(settingRow(R.drawable.ic_backup, context.getString(R.string.backup), context.getString(R.string.never_backed_up)) { shell.push(BackupPage(shell)) })
         row(settingRow(R.drawable.ic_storage, context.getString(R.string.storage), context.getString(R.string.storage_about)) { shell.push(StoragePage(shell)) })
         row(settingRow(R.drawable.ic_code, context.getString(R.string.developer_mode), context.getString(R.string.developer_about)) { shell.push(DeveloperPage(shell)) })
         row(settingRow(R.drawable.ic_info, context.getString(R.string.about), context.getString(R.string.about_about)) { shell.push(AboutPage(shell)) })
     }
+
+    private fun askToDownload(grouping: Switch) = shell.push(Sheet(shell, context.getString(R.string.group_by_face)) { sheet ->
+        addView(context.secondary(context.getString(R.string.group_by_face_about), 15), lp(MATCH, WRAP, start = 20, end = 20))
+        addView(context.secondary(context.getString(R.string.needs_download)), lp(MATCH, WRAP, start = 20, end = 20, top = 8))
+        lateinit var button: TextView
+        button = context.button(context.getString(R.string.download_and_turn_on)) {
+            button.isEnabled = false
+            button.setText(R.string.downloading)
+            shell.turnOnFaces { ok ->
+                grouping.isChecked = ok
+                shell.close(sheet)
+            }
+        }
+        addView(button, lp(MATCH, WRAP, start = 20, end = 20, top = 20))
+    })
 }
 
 /** Label on the left, value on the right. */
@@ -141,10 +159,15 @@ class DeveloperPage(shell: AppShell) : PageScreen(shell, shell.context.getString
         FaceModel.entries.forEach { m ->
             val there = m.installed(context)
             val button = if (there) context.icon(R.drawable.ic_check)
-            else context.iconButton(R.drawable.ic_open, context.getString(R.string.load_item, m.title)) { load() }
+            else context.iconButton(R.drawable.ic_download, context.getString(R.string.download_item, m.title)) { download(m) }
             val line = context.getString(R.string.model_line, job(m), size(m), context.getString(if (there) R.string.installed else R.string.not_installed))
             rows.addView(settingRow(0, m.title, line, button) { details(m) }, rows.lp(MATCH, WRAP))
         }
+    }
+
+    private fun download(m: FaceModel) {
+        shell.toast(R.string.downloading)
+        shell.downloadModels(listOf(m)) { listModels() }
     }
 
     /** A model is recognised by its checksum, so either file can be picked from either row. */
@@ -170,6 +193,7 @@ class DeveloperPage(shell: AppShell) : PageScreen(shell, shell.context.getString
         addView(context.secondary("SHA-256  ${m.checksum}"), lp(MATCH, WRAP, start = 20, end = 20, top = 8))
         addView(context.row {
             gravity = android.view.Gravity.TOP
+            if (!there) addView(context.iconAction(R.drawable.ic_download, context.getString(R.string.download)) { shell.pop(); download(m) }, lp(0, WRAP, 1f))
             addView(context.iconAction(R.drawable.ic_open, context.getString(R.string.load_file)) { shell.pop(); load() }, lp(0, WRAP, 1f))
             if (there) addView(context.iconAction(R.drawable.ic_delete, context.getString(R.string.delete), context.getColor(R.color.delete)) {
                 m.delete(context)

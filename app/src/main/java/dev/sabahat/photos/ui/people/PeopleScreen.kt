@@ -10,8 +10,10 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.ScrollView
 import dev.sabahat.photos.R
+import dev.sabahat.photos.ml.FaceModel
 import dev.sabahat.photos.data.Samples.Person
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.grid.HeaderOverlay
@@ -54,7 +56,7 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
     fun fill() {
         body.removeAllViews()
         map.removeAllViews()
-        val on = shell.prefs.getBoolean(PREF_GROUPING, true)
+        val on = shell.prefs.getBoolean(PREF_GROUPING, false)
         switch.visibility = if (on) View.VISIBLE else View.GONE
         map.visibility = if (on && bubbles) View.VISIBLE else View.GONE
         scroll.visibility = if (on && bubbles) View.GONE else View.VISIBLE
@@ -118,8 +120,15 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
             addView(context.icon(R.drawable.ic_people), lp(48, 48))
             addView(context.label(context.getString(R.string.group_by_face), 20, bold = true).apply { gravity = Gravity.CENTER }, lp(WRAP, WRAP, top = 12))
             addView(context.secondary(context.getString(R.string.group_by_face_about), 15).apply { gravity = Gravity.CENTER }, lp(WRAP, WRAP, top = 8, bottom = 24))
-            addView(context.button(context.getString(R.string.turn_on)) { shell.prefs.edit().putBoolean(PREF_GROUPING, true).apply(); fill() })
-            addView(context.secondary(context.getString(R.string.needs_download), 13), lp(WRAP, WRAP, top = 12))
+            val missing = !FaceModel.ready(context)
+            lateinit var button: TextView
+            button = context.button(context.getString(if (missing) R.string.download_and_turn_on else R.string.turn_on)) {
+                button.isEnabled = false
+                if (missing) button.setText(R.string.downloading)
+                shell.turnOnFaces { ok -> if (!ok) fill() }
+            }
+            addView(button)
+            if (missing) addView(context.secondary(context.getString(R.string.needs_download), 13), lp(WRAP, WRAP, top = 12))
         }, LinearLayout.LayoutParams(MATCH, 0, 1f))
     }
 

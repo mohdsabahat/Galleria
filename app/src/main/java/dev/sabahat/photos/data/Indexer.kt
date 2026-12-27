@@ -62,7 +62,7 @@ object Indexer {
         }
 
     fun status(): Status {
-        val wanted = prefs.getBoolean(PREF_FACES, true)
+        val wanted = prefs.getBoolean(PREF_FACES, false)
         val running = synchronized(lock) { thread != null }
         return Status(db.counts(wanted && FaceModel.ready(app), mayLocate()), paused, running, wanted)
     }
@@ -119,7 +119,7 @@ object Indexer {
                 val quiet = touchedAt + TOUCH_QUIET_MS - SystemClock.uptimeMillis()
                 if (quiet > 0) { synchronized(lock) { lock.wait(quiet) }; continue }
 
-                val faces = prefs.getBoolean(PREF_FACES, true) && FaceModel.ready(app)
+                val faces = prefs.getBoolean(PREF_FACES, false) && FaceModel.ready(app)
                 if (!faces) { reader?.close(); reader = null }
                 val next = db.next(faces, mayLocate())
                 if (next == null) {
