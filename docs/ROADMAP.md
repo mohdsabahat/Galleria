@@ -26,9 +26,14 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☑ Collections tab, dock hairline, trash preview and selecting, bubbles by relation, privacy check, video playback (D-41 to D-46). Approved, merged
 - ☑ Videos in the library grid, clean copy, save folder, video auto-hide and zoom (D-49 to D-54). Approved, merged
 
+- ☑ Choosing photos in Library and Collections, month range, "On this day" (D-75 to D-77), 0.6.0. Approved, merged
+
+- ☑ Clean up section with Large videos (D-85), 0.7.0. Approved, merged
+- ☑ Videos in albums and memories (D-88), 0.7.0. Approved, merged
+
 ## M3 Indexing & Places
 - ☑ M3.1 Background, pausable indexer (D-62, D-63). Approved, merged
-- ⏸ M3.2 Places: offline map, place groups (deferred by the owner; a drawn map-like background for now)
+- ⏸ M3.2 Places: offline map, place groups (place **names** approved with a one-time download, D-80; the real map stays deferred)
 
 ## M4 People
 - ☑ M4.1 Face grouping + review (yes/no, remembered), move/remove faces, cover photo, D-67, D-68 (approved, 0.3.0)
@@ -36,12 +41,16 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☑ M4.3 False faces (D-73): join score 0.6 (D-74) and people in photo details (0.5.0). Approved, merged. Weak faces are still detected
 - ◐ **F1 Relations** (approved; done: a relation per person incl. "Me", People sorted by closeness, search "my sister" / "family". Left: family filter, relation headings in People, "just me + partner", auto albums, birthdays): mark yourself as "Me"; set each person's relation (partner, child, parent, sibling, relative, friend, colleague, other). Enables: search "my sister", "family" filter/chips, relation-grouped People view, "just me + partner" photos, auto smart albums (Family, Friends), age/birthday reminders later.
 
+- ◐ M4.4 Better face finder: YuNet (D-79), 0.8.0. Approved to start
+
 ## M5 Search
 - ☑ M5.1 Search UI + chips, AND matching, multi-name people (D-72, 0.5.0). Approved, merged
 - ⏸ M5.2 Text and things search (deferred, D-21)
 
+- ☑ M5.3 "not" in search (D-78), 0.6.0. Approved, merged
+
 ## M6 Backup & Dev mode
-- ☐ M6.1 Encrypted versioned backup/restore (include relations)
+- ☑ M6.1 Encrypted versioned backup/restore, relations included (D-86), 0.7.0. Approved, merged
 - ☐ M6.2 Developer mode for face model
 
 ## M7 Polish
@@ -54,19 +63,38 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☐ T3 Check India map borders before any public share
 
 ## Missing (handoff or approved, not built)
-- Search: Places (waits for M3.2); text and things in photos (D-21); "Selfies" and "Nature"; album names; "or" and "not"; a custom date range; "only these people"
+- Search: Places (waits for M3.2); text and things in photos (D-21); "Selfies" and "Nature"; album names; "or"; a custom date range; "only these people"
 - Places: offline map and place groups (M3.2); the current ones are sample data
 - People: F1 leftovers (family filter, relation headings, "just me + partner", family and friends albums, birthdays); false faces (D-73, D-74)
-- Backup and restore (M6.1); developer mode for the face model (M6.2)
+- Developer mode for the face model (M6.2)
 - Similar photos (M2.4); handoff "Later": hidden folder, subject lift, clean-up; copy text from a photo (D-21)
 - Polish (M7.1): large text, tablet layout, predictive back
 
+## Next, in this order
+1. YuNet face finder (M4.4)
+2. Place names by a one-time download (M3.2, D-80), approved
+3. "What's new" after an update, from the changelog (D-83)
+4. Lift a person out of a photo (D-81): first check the model's licence
+
 ## Ideas (not approved; ask before building)
-- Clean-up: blurry shots, near-duplicates from bursts and forwards (the picture fingerprint is already saved), old screenshots, large videos
-- Locked album behind fingerprint
+- Quick filter "All / Photos / Videos" at the top of albums, memories, places and people, shown only when a list holds both (owner's idea, recommended)
+- Two folders with the same name and the same parent name still look alike in Albums ("Camera (DCIM)" twice): show more of the path
+- Clean-up, more for the Clean up section (D-85): blurry shots, near-duplicates from bursts and forwards (the picture fingerprint is already saved), old screenshots
+- Locked album behind fingerprint: its photos leave Library, search, People and memories
 - One person through the years; birthday and "on this day" home-screen widget
 - Trips: albums made from dates and places (after M3.2)
 - Share with faces blurred
 - Galleria as the picker when another app asks for a photo, with search inside it
 - Access for AI agents and other apps: (a) Android intent or content provider "search", callable by automation apps; (b) Android AppFunctions (Android 16+), callable only by agents holding a restricted system permission; (c) an MCP server in Developer mode, off by default, read-only, with a token, reached from the PC by `adb forward`. Photos and names are private: nothing listens unless turned on
+
+Privacy and faces (researched 2026-12-27, in the order recommended):
+- Hand-over mode: pick photos, hand over the phone; only those can be swiped
+- Blur everyone except the people you choose, on a shared copy (needs the better face finder, D-79)
+- Lift a person out of a photo: touch, cut out, share or save (D-81)
+- Peek mode against looks from the side: blurred until touched; optional front-camera warning (D-82)
+- Check before sharing: "also shows Sam and 2 unnamed people"
+- Hide a person from memories, the slideshow and People
+- App lock by fingerprint, and a blank preview in recent apps
+
+Other:
 - Fewer false faces: look again at each weak find, cut out and enlarged, and drop it if the detector no longer sees a face (untested; measure with tools/faces first)

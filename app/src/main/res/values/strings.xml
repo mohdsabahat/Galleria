@@ -121,12 +121,38 @@
     <string name="face_grouping">Face grouping</string>
     <string name="stays_on_phone">Stays on this phone</string>
     <string name="never_backed_up">Never backed up</string>
-    <string name="storage_about">Caches, models and exact copies</string>
+    <string name="storage_about">Caches and models</string>
     <string name="developer_about">Models, matching and dock style</string>
     <string name="about_about">Version and licences</string>
     <string name="backup_about">One encrypted file, saved where you choose: this phone or Drive.</string>
     <string name="back_up_now">Back up now</string>
     <string name="restore">Restore from a file</string>
+    <string name="last_backup">Last backup %1$s</string>
+    <string name="backup_password">Choose a password</string>
+    <string name="backup_password_about">You need it to restore. Nobody can open the backup without it, not even you, so keep it somewhere safe.</string>
+    <string name="password">Password</string>
+    <string name="password_again">Password again</string>
+    <string name="password_short">Use at least %1$d characters</string>
+    <string name="password_differs">The two passwords differ</string>
+    <string name="choose_place">Choose where to save</string>
+    <string name="backing_up">Backing up and checking the file…</string>
+    <string name="backup_done">Saved and checked: %1$d named people, %2$s photos known.</string>
+    <string name="backup_failed">The backup could not be saved. Try another place.</string>
+    <string name="open_backup">Open backup</string>
+    <string name="opening_backup">Opening the backup…</string>
+    <string name="restore_question">Restore this backup?</string>
+    <string name="restore_about">Made %1$s: %2$d named people, %3$s photos known, %4$d favourites.\n\nPeople, names and corrections on this phone are replaced by those in the backup. Favourites are added. Copy your photos to this phone first: only photos that are here can be matched.</string>
+    <string name="restore_now">Replace and restore</string>
+    <string name="restoring">Matching your photos…</string>
+    <string name="restored">Restored</string>
+    <string name="restored_about">%1$s of %2$s photos were found on this phone.</string>
+    <string name="download_models">Download the face models</string>
+    <string name="done">Done</string>
+    <string name="wrong_password">Wrong password, or the file is damaged</string>
+    <string name="not_a_backup">This file is not a backup</string>
+    <string name="newer_backup">This backup was made by a newer version. Update the app first.</string>
+    <string name="other_model_backup">This backup was made with other face models and cannot be used here</string>
+    <string name="restore_failed">The backup could not be restored. Nothing was changed.</string>
     <string name="backup_what">What is in it</string>
     <string name="backup_no_photos">Your photos are not included.</string>
     <string name="photo_index">Photo index</string>
@@ -150,7 +176,6 @@
     <string name="model_loaded">%1$s loaded</string>
     <string name="not_a_model">This is not one of the face models</string>
     <string name="clear_cache">Clear cache</string>
-    <string name="exact_copies_about">Find identical files and keep one</string>
     <string name="models">Models</string>
     <string name="face_matching">Face matching</string>
     <string name="join_from">Join without asking from</string>
@@ -165,6 +190,23 @@
     <string name="trash_about">Deleted photos stay here for 30 days, then Android removes them.</string>
     <string name="hold_to_select">Hold a photo to select</string>
     <string name="selected_count">%1$d selected</string>
+    <string name="stop_choosing">Stop selecting</string>
+    <string name="more">More</string>
+    <string name="unfavourite">Unfavourite</string>
+    <string name="month_range">%1$s – %2$s</string>
+    <string name="share_limit">Share up to %1$d at a time</string>
+    <string name="delete_limit">Android deletes up to %1$d at a time</string>
+    <string name="share_private">Share without location</string>
+    <string name="share_private_about">Copies with no place, time or device in them</string>
+    <string name="select_days">Select the whole day</string>
+    <string name="select_days_about">Everything here from the same days</string>
+    <string name="making_copies">Making clean copies…</string>
+    <string name="on_this_day">On this day</string>
+    <string name="this_week_in">This week in %1$d</string>
+    <string name="hero_description">%1$s, %2$s, %3$s</string>
+    <string name="leave_out">Leave out</string>
+    <string name="leave_out_name">Leave out %1$s</string>
+    <string name="missed_faces">Photos where a face was missed can still show up.</string>
     <string name="select_all">Select all</string>
     <string name="select_none">Select none</string>
     <string name="restore_photos">Restore</string>
@@ -181,6 +223,11 @@
     <string name="pin_full">Unpin an app first</string>
     <string name="collections">Collections</string>
     <string name="memories">Memories</string>
+    <string name="clean_up">Clean up</string>
+    <string name="large_videos">Large videos</string>
+    <string name="over_size">Over %1$s</string>
+    <string name="all_videos">All</string>
+    <string name="count_and_size">%1$s · %2$s</string>
     <string name="albums">Albums</string>
     <string name="favourites">Favourites</string>
     <string name="videos">Videos</string>
@@ -247,6 +294,18 @@
     <plurals name="video_count">
         <item quantity="one">%d video</item>
         <item quantity="other">%d videos</item>
+    </plurals>
+    <plurals name="favourites_added">
+        <item quantity="one">Added %d to favourites</item>
+        <item quantity="other">Added %d to favourites</item>
+    </plurals>
+    <plurals name="favourites_removed">
+        <item quantity="one">Removed %d from favourites</item>
+        <item quantity="other">Removed %d from favourites</item>
+    </plurals>
+    <plurals name="copies_left_out">
+        <item quantity="one">%d could not be cleaned and was left out</item>
+        <item quantity="other">%d could not be cleaned and were left out</item>
     </plurals>
     <plurals name="years_ago">
         <item quantity="one">%d year ago</item>
@@ -333,7 +392,7 @@
     <string-array name="backup_contents">
         <item>People, names and relations</item>
         <item>Face data and your yes/no answers</item>
-        <item>Favourites and renamed places</item>
+        <item>Favourites</item>
         <item>Settings and pinned apps</item>
     </string-array>
 </resources>

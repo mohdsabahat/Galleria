@@ -16,7 +16,6 @@ import dev.sabahat.photos.data.PeopleStore
 import dev.sabahat.photos.data.Person
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.grid.HeaderOverlay
-import dev.sabahat.photos.ui.grid.PhotoGridAdapter
 
 /** The name, or "Unnamed". */
 fun Context.nameOf(p: Person): String = p.name.ifEmpty { getString(R.string.unnamed) }
@@ -28,7 +27,6 @@ fun Context.nameOf(p: Person): String = p.name.ifEmpty { getString(R.string.unna
 class PersonScreen(shell: AppShell, private var person: Person, private val onChanged: () -> Unit) :
     PhotoListScreen(shell, shell.context.nameOf(person), "", person.ids) {
 
-    private val selected = LinkedHashSet<Long>()
     private var filter = 0
     private val chipHost = FrameLayout(context)
     private val cover = context.button(context.getString(R.string.use_as_cover), primary = false) { useAsCover() }
@@ -37,7 +35,6 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
         visibility = View.GONE
         setBackgroundColor(context.getColor(R.color.background))
     }
-    private var bottom = 0
     private var faces = emptyMap<Long, FaceRef>()
     private var counts = emptyMap<Long, Int>()
     private var closeUps = false
@@ -66,20 +63,6 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
         }, bar.lp(MATCH, WRAP))
         addView(bar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
 
-        var before = emptySet<Long>()
-        var adding = true
-        fun take(range: IntRange) {
-            val grid = rv.adapter as PhotoGridAdapter
-            selected.clear()
-            selected += before
-            range.forEach { p -> grid.idAt(p)?.let { if (adding) selected += it else selected -= it } }
-            marks()
-        }
-        rv.addOnItemTouchListener(DragSelect(rv, { p ->
-            before = selected.toSet()
-            adding = (rv.adapter as PhotoGridAdapter).idAt(p) !in before
-            take(p..p)
-        }, ::take))
         fill()
     }
 
@@ -102,7 +85,7 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
             views += context.chip(context.getString(R.string.filter_chip, name, ids.size), i == filter) {
                 filter = i
                 views.forEachIndexed { n, v -> v.setChipSelected(groups[n].first == i) }
-                selected.clear()
+                selection.clear()
                 show(ids)
                 marks()
             }
@@ -124,43 +107,30 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
         if (person.ids.all(shell::isTrashed)) shell.close(this) else refill()
     }
 
-    private fun delete() = shell.delete(selected.take(TrashScreen.MAX_AT_ONCE)) { selected.clear() }
+    private fun delete() = shell.delete(selection.ids.take(TrashScreen.MAX_AT_ONCE)) { selection.clear() }
+
+    override fun onSelection() = marks()
 
     private fun marks() {
-        (rv.adapter as PhotoGridAdapter).mark(rv, if (selected.isEmpty()) null else { id -> if (id in selected) 2 else 1 })
-        bar.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
-        cover.visibility = if (selected.size == 1) View.VISIBLE else View.GONE
-        rv.setPadding(rv.paddingLeft, rv.paddingTop, rv.paddingRight, bottom + if (selected.isEmpty()) 0 else dp(140))
+        selection.mark(rv)
+        bar.visibility = if (selection.active) View.VISIBLE else View.GONE
+        cover.visibility = if (selection.size == 1) View.VISIBLE else View.GONE
+        makeRoom(140)
         header.setTitle(context.nameOf(person))
         header.setSubtitle(
-            if (selected.isNotEmpty()) context.getString(R.string.selected_count, selected.size)
+            if (selection.active) context.getString(R.string.selected_count, selection.size)
             else listOfNotNull(person.relation, resources.getQuantityString(R.plurals.photo_count, visible, visible)).joinToString(" · "),
         )
     }
 
-    override fun tap(id: Long): Boolean {
-        if (selected.isEmpty()) return false
-        if (!selected.remove(id)) selected += id
-        marks()
-        return true
-    }
-
-    override fun onBack(): Boolean {
-        if (selected.isEmpty()) return false
-        selected.clear()
-        marks()
-        return true
-    }
-
     override fun onInsets(top: Int, bottom: Int) {
         super.onInsets(top, bottom)
-        this.bottom = bottom
         bar.setPadding(dp(16), dp(12), dp(16), bottom + dp(12))
     }
 
     private fun useAsCover() {
-        Indexer.people.cover(person.id, selected.first())
-        selected.clear()
+        Indexer.people.cover(person.id, selection.ids.first())
+        selection.clear()
         marks()
         onChanged()
         shell.toast(R.string.cover_changed)
@@ -168,10 +138,10 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
 
     private fun move(to: Int) {
         val from = person.id
-        val moving = Indexer.people.facesIn(from, selected)
+        val moving = Indexer.people.facesIn(from, selection.ids)
         if (moving.isEmpty()) return
         val target = Indexer.people.move(from, moving, to)
-        selected.clear()
+        selection.clear()
         val alike = Indexer.people.lookAlikes(from, moving)
         reload()
         if (alike.isNotEmpty()) offer(from, target, alike) else shell.toast(R.string.moved)

@@ -42,8 +42,6 @@ class PhotoGridAdapter(
     private fun show(h: Holder) {
         val m = mark?.invoke(h.id) ?: 0
         h.view.mark = m
-        h.view.scaleX = if (m == 2) 0.86f else 1f
-        h.view.scaleY = h.view.scaleX
         h.view.isSelected = m == 2
     }
 
@@ -53,6 +51,9 @@ class PhotoGridAdapter(
 
     /** Set to show a face in place of a photo's picture. */
     var face: ((id: Long) -> FaceRef?)? = null
+
+    /** A few words in the corner of a tile. */
+    var note: ((id: Long) -> String)? = null
 
     /** What a screen reader says for a photo. */
     var describe: ((index: Int) -> String)? = null
@@ -116,6 +117,7 @@ class PhotoGridAdapter(
         if (id == null) {
             holder.id = -1L
             v.video = false
+            v.note = null
             v.mark = 0
             v.setImageDrawable(null)
             v.visibility = View.INVISIBLE
@@ -123,7 +125,8 @@ class PhotoGridAdapter(
         }
         v.visibility = View.VISIBLE
         v.video = id in Videos
-        v.contentDescription = describe?.invoke(position - pad) ?: v.context.getString(R.string.photo_number, position - pad + 1)
+        v.note = note?.invoke(id)
+        v.contentDescription = describe?.invoke(position - pad) ?: v.context.getString(if (v.video) R.string.video_number else R.string.photo_number, position - pad + 1)
         holder.id = id
         show(holder)
         face?.invoke(id)?.let {

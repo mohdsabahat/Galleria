@@ -48,6 +48,7 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
         val priority: Int,
         val seq: Long,
         val onDone: ((Bitmap) -> Unit)?,
+        val keep: Boolean = true,
     ) : Comparable<Task> {
         @Volatile var cancelled = false
         val signal = CancellationSignal()
@@ -81,8 +82,9 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
     fun averageColor(id: Long): Int? = colors[id]
     fun addColor(id: Long, color: Int) { colors.putIfAbsent(id, color) }
 
-    fun load(id: Long, size: Int = sizePx, onDone: (Bitmap) -> Unit): Task =
-        Task(id, size, 0, seq.incrementAndGet(), onDone).also { queue.add(it) }
+    /** [keep] false: too large for the memory the tiles share. */
+    fun load(id: Long, size: Int = sizePx, keep: Boolean = true, onDone: (Bitmap) -> Unit): Task =
+        Task(id, size, 0, seq.incrementAndGet(), onDone, keep).also { queue.add(it) }
 
     /** Show photo [id] in [view], at about [size] px. Safe with recycled views: a newer call replaces an older one. */
     fun into(view: ImageView, id: Long, size: Int) {
@@ -120,7 +122,7 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
         inFlightPreloads.remove(task.id)
         if (bmp == null) return
         if (mosaic) bmp = Bitmap.createScaledBitmap(bmp.copy(Bitmap.Config.ARGB_8888, false), 3, 3, true)
-        memory.put(key(task.id, bucket(task.size)), bmp)
+        if (task.keep) memory.put(key(task.id, bucket(task.size)), bmp)
         colors.putIfAbsent(task.id, Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0))
         synchronized(latencies) { latencies.add(SystemClock.uptimeMillis() - task.queuedAt) }
         val done = task.onDone ?: return

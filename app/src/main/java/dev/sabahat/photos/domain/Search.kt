@@ -11,6 +11,7 @@ import java.util.Locale
  *
  * The text is read word by word, longest known phrase first: a person (by any of their names), a relation, a date, a
  * kind of file. A word only started counts too. Every term must match; a word nothing is known about matches nothing.
+ * "not Sam" leaves out the photos that match the next term; "not Sam or Alex" leaves out both.
  */
 class Search(
     people: List<Someone>,
@@ -28,7 +29,7 @@ class Search(
     enum class Kind { PERSON, DATE, TYPE, UNKNOWN }
 
     /** [label] is what the chip shows; searching for the labels again gives the same terms. */
-    class Term(val label: String, val kind: Kind, val matches: (Photo) -> Boolean)
+    class Term(val label: String, val kind: Kind, val excluded: Boolean = false, val matches: (Photo) -> Boolean)
 
     private val names = HashMap<String, Term>()
     private val known = HashMap<String, Term>() // relations, dates, kinds of file
@@ -78,7 +79,13 @@ class Search(
         val words = text.split(SEPARATORS).filter { it.isNotEmpty() }
         val found = ArrayList<Term>()
         var i = 0
+        var not = false      // the next term is left out
+        var lastNot = false  // the last one was: "or" carries on
         while (i < words.size) {
+            when (words[i].lowercase()) {
+                in NOT -> { not = true; i++; continue }
+                "or", "nor" -> if (lastNot) { not = true; i++; continue }
+            }
             var take = minOf(LONGEST, words.size - i)
             var term: Term? = null
             while (take > 0) {
@@ -93,11 +100,18 @@ class Search(
                 if (word in FILLER) { i++; continue }
                 term = year(word) ?: started(word) ?: Term(words[i], Kind.UNKNOWN) { false }
             }
-            if (found.none { it.label == term.label }) found += term
+            // A name that is not known must not be ignored: the owner would think that person was left out.
+            if (not && term.kind != Kind.UNKNOWN) term = without(term)
+            lastNot = not
+            not = false
+            val label = term.label
+            if (found.none { it.label == label }) found += term
             i += take
         }
         return found
     }
+
+    private fun without(t: Term) = Term("$NOT_LABEL ${t.label}", t.kind, excluded = true) { !t.matches(it) }
 
     private fun year(word: String): Term? {
         val year = word.takeIf { YEAR.matches(it) }?.toInt() ?: return null
@@ -121,11 +135,14 @@ class Search(
         return found.toLongArray()
     }
 
-    private companion object {
-        const val LONGEST = 4
-        val SEPARATORS = Regex("[\\s,&+]+")
-        val YEAR = Regex("(19|20)\\d\\d")
-        val FILLER = setOf("and", "with", "in", "at", "of", "the", "my", "photos", "pics", "from")
-        val FAMILY = setOf("Partner", "Child", "Father", "Mother", "Sister", "Brother", "Cousin", "Relative")
+    companion object {
+        /** What a term to leave out starts with. */
+        const val NOT_LABEL = "not"
+        private const val LONGEST = 4
+        private val NOT = setOf(NOT_LABEL, "without", "except", "excluding")
+        private val SEPARATORS = Regex("[\\s,&+]+")
+        private val YEAR = Regex("(19|20)\\d\\d")
+        private val FILLER = setOf("and", "but", "with", "in", "at", "of", "the", "my", "photos", "pics", "from")
+        private val FAMILY = setOf("Partner", "Child", "Father", "Mother", "Sister", "Brother", "Cousin", "Relative")
     }
 }

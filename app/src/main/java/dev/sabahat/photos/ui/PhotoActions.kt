@@ -15,6 +15,7 @@ import android.provider.MediaStore
 import android.util.SparseArray
 import androidx.core.content.FileProvider
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.data.photoUri
 import java.io.File
 
@@ -46,6 +47,13 @@ class PhotoActions(private val activity: Activity, private val fail: (Int) -> Un
     fun pickFile(done: (Uri) -> Unit) {
         val code = expect { ok -> picked?.takeIf { ok }?.let(done) }
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        try { activity.startActivityForResult(i, code) } catch (_: Exception) { fail(R.string.no_app) }
+    }
+
+    /** The owner chooses where a new file goes: this phone or a cloud app. */
+    fun createFile(name: String, done: (Uri) -> Unit) {
+        val code = expect { ok -> picked?.takeIf { ok }?.let(done) }
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name)
         try { activity.startActivityForResult(i, code) } catch (_: Exception) { fail(R.string.no_app) }
     }
 
@@ -97,16 +105,24 @@ class PhotoActions(private val activity: Activity, private val fail: (Int) -> Un
 
     private fun start(i: Intent) = try { activity.startActivity(i) } catch (_: Exception) { fail(R.string.no_app) }
 
+    /** Share photos and videos as they are. */
+    fun sendAll(ids: List<Long>, title: Int) =
+        if (ids.size == 1) send(Intent.ACTION_SEND, ids[0], title) else sendUris(ids.map(::photoUri), ids.map { if (it in Videos) "video/*" else "image/*" }, title)
+
     /** Share a file this app made itself. */
-    fun shareFile(file: File, mime: String, title: Int) {
-        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
-        start(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-            type = mime
-            putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newRawUri(null, uri)
+    fun shareFile(file: File, mime: String, title: Int) = shareFiles(listOf(file to mime), title)
+
+    /** Share files this app made itself, each with its kind. */
+    fun shareFiles(files: List<Pair<File, String>>, title: Int) =
+        sendUris(files.map { FileProvider.getUriForFile(activity, "${activity.packageName}.files", it.first) }, files.map { it.second }, title)
+
+    private fun sendUris(uris: List<Uri>, types: List<String>, title: Int) =
+        start(Intent.createChooser(Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
+            type = types.distinct().singleOrNull() ?: types.map { it.substringBefore('/') }.distinct().singleOrNull()?.let { "$it/*" } ?: "*/*"
+            if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0]) else putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } } // the right to read goes with these
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }, activity.getString(title)))
-    }
 
     class App(val key: String, val name: String, val icon: Drawable)
 

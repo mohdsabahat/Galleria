@@ -25,7 +25,7 @@ abstract class Screen(context: Context) : FrameLayout(context) {
     /** How far down the content reaches, in px from the top. The glass dock has no base while nothing is behind it. */
     open fun contentBottom() = 0f
 
-    /** The tab is on top again. */
+    /** On top again, after the screen above it closed or its tab was chosen. */
     open fun onShown() {}
 
     /** Photos were put in the trash or came back ([restored]). */

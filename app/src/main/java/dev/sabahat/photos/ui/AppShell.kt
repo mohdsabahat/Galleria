@@ -160,7 +160,7 @@ class AppShell(
     }
 
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
-        if (stack.isNotEmpty()) return false
+        if (stack.isNotEmpty() || choosing) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = e.x; downY = e.y
@@ -238,7 +238,7 @@ class AppShell(
         hideKeyboard()
         s.closing = true
         s.onRemoved()
-        if (stack.isEmpty()) pages[tab]?.onShown()
+        (stack.lastOrNull() ?: pages[tab])?.onShown()
         updateBelow()
         if (!s.animateOut { removeView(s) }) {
             s.animate().alpha(0f).translationX(if (s is ViewerScreen) 0f else width / 6f).setDuration(160).withEndAction { removeView(s) }.start()
@@ -442,7 +442,21 @@ class AppShell(
         s.onInsets(insetTop, maxOf(bottom, insetIme))
     }
 
-    private fun updateStatusBar() {
+    /** While photos are chosen in a tab, its actions take the dock's place and the tabs stay put. */
+    var choosing = false
+        set(value) {
+            if (field == value) return
+            field = value
+            val v = if (value) View.INVISIBLE else View.VISIBLE
+            dock.visibility = v
+            glass?.visibility = v
+        }
+
+    /** Is this tab what the owner sees, with nothing over it? */
+    fun onTop(s: Screen) = stack.isEmpty() && pages[tab] === s
+
+    /** Call when the [Screen.darkTop] of a screen has changed. */
+    fun updateStatusBar() {
         val dark = (stack.lastOrNull() ?: pages[tab])?.darkTop == true
         WindowInsetsControllerCompat(activity.window, this).isAppearanceLightStatusBars = !dark && !context.isNight
     }
