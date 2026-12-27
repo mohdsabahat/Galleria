@@ -1,7 +1,11 @@
 package dev.sabahat.photos.ui.viewer
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Matrix
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -12,6 +16,7 @@ import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import dev.sabahat.photos.ui.PinchDetector
+import dev.sabahat.photos.ui.dp
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -63,8 +68,44 @@ class ZoomImageView(context: Context) : ImageView(context) {
 
     init { scaleType = ScaleType.MATRIX }
 
+    private var face: RectF? = null // as parts of the photo
+    private var faceShade = 0f
+    private val box = RectF()
+    private val line by lazy { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
+    private val fade = ValueAnimator.ofFloat(1f, 0f).apply {
+        duration = 300
+        addUpdateListener { faceShade = it.animatedValue as Float; invalidate() }
+    }
+    private val startFade = Runnable { fade.start() }
+
+    /** A square around one face for a moment; it follows zooming. Null takes it away. */
+    fun pointOut(at: RectF?) {
+        removeCallbacks(startFade)
+        fade.cancel()
+        face = at
+        faceShade = if (at == null) 0f else 1f
+        if (at != null) postDelayed(startFade, 1200)
+        invalidate()
+    }
+
+    override fun onDraw(c: Canvas) {
+        super.onDraw(c)
+        val f = face ?: return
+        val d = drawable ?: return
+        if (faceShade <= 0f) return
+        box.set(f.left * d.intrinsicWidth, f.top * d.intrinsicHeight, f.right * d.intrinsicWidth, f.bottom * d.intrinsicHeight)
+        imageMatrix.mapRect(box)
+        val round = context.dp(10).toFloat()
+        for ((width, colour, alpha) in listOf(Triple(4, 0, 0x80), Triple(2, 0xFFFFFF, 0xFF))) { // dark edge, so it shows on white too
+            line.strokeWidth = context.dp(width).toFloat()
+            line.color = colour
+            line.alpha = (alpha * faceShade).toInt()
+            c.drawRoundRect(box, round, round, line)
+        }
+    }
+
     /** A different photo. */
-    fun show(bmp: Bitmap?) { sharpAsked = false; setImageBitmap(bmp); reset() }
+    fun show(bmp: Bitmap?) { pointOut(null); sharpAsked = false; setImageBitmap(bmp); reset() }
 
     /** The same photo, sharper. */
     fun sharpen(bmp: Bitmap) { setImageBitmap(bmp); apply() }

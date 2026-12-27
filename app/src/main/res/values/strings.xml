@@ -30,6 +30,12 @@
     <string name="use_as_cover">Use as cover</string>
     <string name="cover_changed">Cover changed</string>
     <string name="not_this_person">Not this person</string>
+    <string name="show_faces">Show faces</string>
+    <string name="show_photos">Show photos</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="up_to_date">You have the latest version.</string>
+    <string name="update_available">Version %1$s is available.</string>
+    <string name="update_failed">Could not check. Is the phone online?</string>
     <string name="move_to">Move to…</string>
     <string name="moved">Moved</string>
     <string name="new_person">New person</string>
@@ -226,7 +232,7 @@
     <string name="time_per_face">Time per face</string>
     <string name="load_file">Load file</string>
     <string name="new_model_note">A new matching model means scanning every face again.</string>
-    <string name="works_offline">Works offline. Photos, faces and places never leave this phone. It goes online only to download the face models, when you ask.</string>
+    <string name="works_offline">Works offline. Photos, faces and places never leave this phone. It goes online only when you ask: to download the face models or to check for a new version.</string>
     <string name="made_with">Made with</string>
     <string name="non_commercial">Non-commercial</string>
     <string name="finds_faces">Finds faces</string>

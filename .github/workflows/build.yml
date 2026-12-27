@@ -67,8 +67,8 @@ jobs:
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/gallery-v${VERSION}-${{ github.run_number }}.apk"
-          echo "tag=v${VERSION}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          cp app/build/outputs/apk/release/app-release.apk "dist/gallery-v${VERSION}.apk"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:

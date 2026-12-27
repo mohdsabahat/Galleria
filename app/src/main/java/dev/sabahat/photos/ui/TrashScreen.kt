@@ -198,8 +198,8 @@ class TrashScreen(private val shell: AppShell) : Screen(shell.context) {
         }
     }
 
-    private companion object {
+    companion object {
         const val MAX_AT_ONCE = 2000 // Android refuses larger requests
-        const val MARKS = "marks"
+        private const val MARKS = "marks"
     }
 }

@@ -10,6 +10,7 @@ import android.widget.Switch
 import android.widget.TextView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.Indexer
+import dev.sabahat.photos.data.UpdateCheck
 import dev.sabahat.photos.ml.FaceModel
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.people.PeopleScreen
@@ -211,14 +212,41 @@ class AboutPage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.s
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         add(context.label(context.getString(R.string.app_name), 22, bold = true), top = 8)
         add(context.secondary(context.getString(R.string.version, info.versionName), 15), top = 2)
+        val found = context.column { setPadding(dp(16), 0, dp(16), 0) }
+        lateinit var check: TextView
+        check = context.button(context.getString(R.string.check_for_updates), primary = false) {
+            check.isEnabled = false
+            check.setText(R.string.checking)
+            found.removeAllViews()
+            Thread {
+                val latest = UpdateCheck.latest()
+                post {
+                    check.isEnabled = true
+                    check.setText(R.string.check_for_updates)
+                    val newer = latest != null && UpdateCheck.newer(latest.version, info.versionName ?: "")
+                    found.addView(context.label(when {
+                        latest == null -> context.getString(R.string.update_failed)
+                        newer -> context.getString(R.string.update_available, latest.version)
+                        else -> context.getString(R.string.up_to_date)
+                    }, 15).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }, found.lp(MATCH, WRAP, top = 8))
+                    // The browser downloads it; installing over the app keeps everything.
+                    if (newer) found.addView(context.button(context.getString(R.string.download)) { browse(latest!!.download) }, found.lp(MATCH, WRAP, top = 8))
+                }
+            }.start()
+        }
+        add(check, top = 16)
+        body.addView(found, body.lp(MATCH, WRAP))
         add(context.label(context.getString(R.string.works_offline), 15), top = 16)
         body.addView(settingRow(0, "Mohd Sabahat", GITHUB, context.icon(R.drawable.ic_open, context.getColor(R.color.text_secondary))) {
-            // The browser goes online, not this app.
-            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://$GITHUB"))) }
-            catch (_: ActivityNotFoundException) { shell.toast(R.string.no_app) }
+            browse("https://$GITHUB")
         }, body.lp(MATCH, WRAP, top = 12))
         add(context.sectionTitle(context.getString(R.string.made_with)), top = 20)
         listOf("LiteRT" to "Apache 2.0", "BlazeFace" to "Apache 2.0", "EdgeFace-XS" to context.getString(R.string.non_commercial), "GeoNames" to "CC BY 4.0").forEach { (n, l) -> add(fact(n, l)) }
+    }
+
+    private fun browse(address: String) {
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) }
+        catch (_: ActivityNotFoundException) { shell.toast(R.string.no_app) }
     }
 
     private companion object { const val GITHUB = "github.com/mohdsabahat" }

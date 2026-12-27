@@ -1,6 +1,8 @@
 package dev.sabahat.photos.ui.grid
 
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.FaceCrops
+import dev.sabahat.photos.data.FaceRef
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.GridLayoutManager
@@ -48,6 +50,9 @@ class PhotoGridAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int, payloads: List<Any>) {
         if (payloads.isEmpty()) onBindViewHolder(holder, position) else if (holder.id >= 0) show(holder)
     }
+
+    /** Set to show a face in place of a photo's picture. */
+    var face: ((id: Long) -> FaceRef?)? = null
 
     /** What a screen reader says for a photo. */
     var describe: ((index: Int) -> String)? = null
@@ -106,6 +111,7 @@ class PhotoGridAdapter(
         val v = holder.view
         v.side = tileHeight
         v.resetTransform()
+        v.tag = null // a face still being cut must not land here
         val id = idAt(position)
         if (id == null) {
             holder.id = -1L
@@ -120,6 +126,12 @@ class PhotoGridAdapter(
         v.contentDescription = describe?.invoke(position - pad) ?: v.context.getString(R.string.photo_number, position - pad + 1)
         holder.id = id
         show(holder)
+        face?.invoke(id)?.let {
+            v.setImageDrawable(null)
+            v.setBackgroundColor(placeholder)
+            FaceCrops.into(v, it)
+            return
+        }
         loader.binds.incrementAndGet()
         val bmp = loader.cached(id)
         if (bmp != null) {
