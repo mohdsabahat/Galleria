@@ -21,6 +21,7 @@ import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import dev.sabahat.photos.data.Favourites
+import dev.sabahat.photos.data.Indexer
 import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.data.Samples
 import dev.sabahat.photos.data.ThumbnailLoader
@@ -149,6 +150,11 @@ class AppShell(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         show(position)
+    }
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        Indexer.touched() // indexing waits while the owner is busy
+        return super.dispatchTouchEvent(e)
     }
 
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {

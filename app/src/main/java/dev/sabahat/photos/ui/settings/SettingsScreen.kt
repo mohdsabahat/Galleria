@@ -5,8 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Switch
+import android.widget.TextView
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.Indexer
+import dev.sabahat.photos.ml.FaceModel
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.people.PeopleScreen
 
@@ -30,6 +34,7 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
         row(settingRow(R.drawable.ic_people, context.getString(R.string.face_grouping), context.getString(R.string.stays_on_phone), grouping) {
             grouping.toggle()
             shell.prefs.edit().putBoolean(PeopleScreen.PREF_GROUPING, grouping.isChecked).apply()
+            Indexer.poke()
             shell.refreshPeople()
         }, top = 16)
         row(settingRow(R.drawable.ic_backup, context.getString(R.string.backup), context.getString(R.string.never_backed_up)) { shell.push(BackupPage(shell)) })
@@ -59,36 +64,66 @@ class BackupPage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.
     }
 }
 
-class StoragePage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.string.storage), shell.context.getString(R.string.not_measured)) {
+/** Text that can change, on the right of a [fact] row. */
+private fun View.value() = (this as ViewGroup).getChildAt(1) as TextView
+
+class StoragePage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.string.storage)) {
+    private val index = fact(context.getString(R.string.photo_index), "–")
+    private val state = context.secondary("")
+    private val pause = context.button(context.getString(R.string.pause_indexing), primary = false) { Indexer.paused = !Indexer.paused }
+    private val faces = fact(context.getString(R.string.faces), "–")
+    private val model = fact(context.getString(R.string.face_model), "–")
+    private val tell = { show() }
+
     init {
-        add(fact(context.getString(R.string.photo_index), "–"), top = 8)
-        add(fact(context.getString(R.string.faces), "–"))
-        add(fact(context.getString(R.string.face_model), "–"))
+        add(index, top = 8)
+        add(state)
+        add(pause, top = 8, bottom = 8)
+        add(faces)
+        add(model)
         add(fact(context.getString(R.string.thumbnail_cache), "–"))
         add(context.button(context.getString(R.string.clear_cache), primary = false) { shell.notBuilt() }, top = 12)
         body.addView(settingRow(R.drawable.ic_copies, context.getString(R.string.exact_copies), context.getString(R.string.exact_copies_about)) { shell.push(AllCopiesScreen(shell)) }, body.lp(MATCH, WRAP, top = 16))
+        Indexer.listener = tell
+        show()
+    }
+
+    private fun show() {
+        val s = Indexer.status()
+        val c = s.counts
+        val ready = FaceModel.ready(context)
+        index.value().text = context.getString(R.string.done_of, c.done, c.total)
+        val finished = c.done >= c.total
+        state.setText(
+            when {
+                s.paused -> R.string.index_paused
+                finished && s.facesWanted && !ready -> R.string.index_no_model
+                finished -> R.string.index_done
+                else -> R.string.index_working
+            },
+        )
+        pause.setText(if (s.paused) R.string.resume_indexing else R.string.pause_indexing)
+        pause.visibility = if (finished && !s.paused) View.GONE else View.VISIBLE
+        faces.value().text = if (!s.facesWanted) context.getString(R.string.off) else context.getString(R.string.faces_in, c.faces, c.withFaces)
+        model.value().setText(if (ready) R.string.installed else R.string.not_installed)
+    }
+
+    override fun onRemoved() {
+        if (Indexer.listener === tell) Indexer.listener = null
     }
 }
 
-private class Model(val name: String, val job: Int, val size: String)
-
 class DeveloperPage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.string.developer_mode)) {
-    private val models = listOf(
-        Model("BlazeFace", R.string.finds_faces, "0.2 MB"),
-        Model("EdgeFace-XS", R.string.matches_faces, "2.3 MB"),
-    )
+    private val rows = context.column {}
 
     init {
         add(context.sectionTitle(context.getString(R.string.models)), top = 8, bottom = 4)
-        models.forEach { m ->
-            // One line per model: tap for everything about it, the button does the obvious next step.
-            val download = context.iconButton(R.drawable.ic_download, context.getString(R.string.download_item, m.name)) { shell.notBuilt() }
-            body.addView(settingRow(0, m.name, context.getString(R.string.model_line, context.getString(m.job), m.size), download) { details(m) }, body.lp(MATCH, WRAP))
-        }
+        body.addView(rows, body.lp(MATCH, WRAP))
+        listModels()
         add(context.sectionTitle(context.getString(R.string.face_matching)), top = 20)
         add(fact(context.getString(R.string.join_from), "0.60"))
         add(fact(context.getString(R.string.ask_from), "0.45"))
-        add(fact(context.getString(R.string.faces_indexed), "–"))
+        add(fact(context.getString(R.string.faces_indexed), Indexer.status().counts.faces.toString()))
         add(context.sectionTitle(context.getString(R.string.dock_style)), top = 20)
         body.addView(context.choiceChips(resources.getStringArray(R.array.dock_styles).toList(), if (shell.prefs.getBoolean(AppShell.PREF_DOCK_B, false)) 1 else 0) { shell.setDockStyleB(it == 1) })
         if (Build.VERSION.SDK_INT >= 33) {
@@ -97,19 +132,51 @@ class DeveloperPage(shell: AppShell) : PageScreen(shell, shell.context.getString
         }
     }
 
-    private fun details(m: Model) = shell.push(Sheet(shell, m.name) { _ ->
+    private fun job(m: FaceModel) = context.getString(if (m == FaceModel.FINDER) R.string.finds_faces else R.string.matches_faces)
+    private fun size(m: FaceModel) = "%.1f MB".format(m.bytes / 1e6)
+
+    /** One line per model: tap for everything about it, the button does the obvious next step. */
+    private fun listModels() {
+        rows.removeAllViews()
+        FaceModel.entries.forEach { m ->
+            val there = m.installed(context)
+            val button = if (there) context.icon(R.drawable.ic_check)
+            else context.iconButton(R.drawable.ic_open, context.getString(R.string.load_item, m.title)) { load() }
+            val line = context.getString(R.string.model_line, job(m), size(m), context.getString(if (there) R.string.installed else R.string.not_installed))
+            rows.addView(settingRow(0, m.title, line, button) { details(m) }, rows.lp(MATCH, WRAP))
+        }
+    }
+
+    /** A model is recognised by its checksum, so either file can be picked from either row. */
+    private fun load() = shell.actions.pickFile { uri ->
+        val app = context.applicationContext
+        Thread {
+            val taken = FaceModel.take(app) { app.contentResolver.openInputStream(uri) }
+            post {
+                if (taken == null) shell.toast(R.string.not_a_model) else {
+                    shell.toast(context.getString(R.string.model_loaded, taken.title))
+                    listModels()
+                    Indexer.poke()
+                }
+            }
+        }.start()
+    }
+
+    private fun details(m: FaceModel) = shell.push(Sheet(shell, m.title) { sheet ->
         fun line(name: String, value: String) = addView(fact(name, value), lp(MATCH, WRAP, start = 20, end = 20))
-        line(context.getString(R.string.status), context.getString(R.string.not_downloaded))
-        line(context.getString(R.string.size), m.size)
-        line(context.getString(R.string.address), context.getString(R.string.not_set))
-        line("SHA-256", context.getString(R.string.not_set))
-        line(context.getString(R.string.load_time), "–")
-        line(context.getString(R.string.time_per_face), "–")
+        val there = m.installed(context)
+        line(context.getString(R.string.status), context.getString(if (there) R.string.installed else R.string.not_installed))
+        line(context.getString(R.string.size), size(m))
+        addView(context.secondary("SHA-256  ${m.checksum}"), lp(MATCH, WRAP, start = 20, end = 20, top = 8))
         addView(context.row {
             gravity = android.view.Gravity.TOP
-            addView(context.iconAction(R.drawable.ic_download, context.getString(R.string.download)) { shell.notBuilt() }, lp(0, WRAP, 1f))
-            addView(context.iconAction(R.drawable.ic_open, context.getString(R.string.load_file)) { shell.notBuilt() }, lp(0, WRAP, 1f))
-            addView(context.iconAction(R.drawable.ic_delete, context.getString(R.string.delete), context.getColor(R.color.delete)) { shell.notBuilt() }, lp(0, WRAP, 1f))
+            addView(context.iconAction(R.drawable.ic_open, context.getString(R.string.load_file)) { shell.pop(); load() }, lp(0, WRAP, 1f))
+            if (there) addView(context.iconAction(R.drawable.ic_delete, context.getString(R.string.delete), context.getColor(R.color.delete)) {
+                m.delete(context)
+                shell.pop()
+                listModels()
+                Indexer.poke()
+            }, lp(0, WRAP, 1f))
         }, lp(MATCH, WRAP, start = 8, end = 8, top = 8))
         addView(context.secondary(context.getString(R.string.new_model_note)), lp(MATCH, WRAP, start = 20, end = 20, top = 4))
     })

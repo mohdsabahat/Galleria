@@ -79,6 +79,7 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
         return null
     }
     fun averageColor(id: Long): Int? = colors[id]
+    fun addColor(id: Long, color: Int) { colors.putIfAbsent(id, color) }
 
     fun load(id: Long, size: Int = sizePx, onDone: (Bitmap) -> Unit): Task =
         Task(id, size, 0, seq.incrementAndGet(), onDone).also { queue.add(it) }
