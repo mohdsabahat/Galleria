@@ -13,7 +13,7 @@ import java.security.MessageDigest
  * of these (D-07, D-13). This is the only time the app goes online.
  */
 enum class FaceModel(val title: String, val fileName: String, val bytes: Long, private val sha256: String) {
-    FINDER("BlazeFace", "blaze_face_short_range.tflite", 229_746L, "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f"),
+    FINDER("YuNet", "yunet_640.tflite", 237_640L, "18b192ab52cb40540678142ece3cc4ee8fb047ab53fc4401954601c0d11ad672"),
     MATCHER("EdgeFace-XS", "edgeface_dynamic_int8.tflite", 2_306_752L, "78c7240f71741ea67046a90cff9265a4d792b6968e0828a2e59e4684b8f436e2");
 
     val checksum get() = sha256
@@ -36,7 +36,7 @@ enum class FaceModel(val title: String, val fileName: String, val bytes: Long, p
         fun ready(context: Context) = entries.all { it.installed(context) }
 
         /** A fixed commit: what is there never changes. */
-        private const val SOURCE = "https://raw.githubusercontent.com/mohdsabahat/Galleria/add4f52d4f6baed9e83d42e1e446e8df6d96d3fa/"
+        private const val SOURCE = "https://raw.githubusercontent.com/mohdsabahat/Galleria/a1c14085b5a48c1a2fe3e04d92d8564967163444/"
         private const val TIMEOUT_MS = 20_000
 
         /** Keep the file behind [open] if it is one of the models; null when it is not. Blocking. */
@@ -64,8 +64,9 @@ enum class FaceModel(val title: String, val fileName: String, val bytes: Long, p
             } catch (_: Exception) { null } finally { part.delete() }
         }
 
-        /** Models copied by cable into the app's own folder on shared storage are taken in too. */
+        /** Models copied by cable into the app's own folder on shared storage are taken in too; those of older versions go. */
         fun takeCopied(context: Context) {
+            File(context.filesDir, "models").listFiles()?.filter { f -> entries.none { it.fileName == f.name } && f.name != "incoming" }?.forEach { it.delete() }
             val from = File(context.getExternalFilesDir(null) ?: return, "models")
             entries.filter { !it.installed(context) }.forEach { m ->
                 val f = File(from, m.fileName)

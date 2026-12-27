@@ -31,6 +31,8 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☑ Clean up section with Large videos (D-85), 0.7.0. Approved, merged
 - ☑ Videos in albums and memories (D-88), 0.7.0. Approved, merged
 
+- ☑ Filter All / Photos / Videos in lists with both (D-90), 0.8.0. Approved
+
 ## M3 Indexing & Places
 - ☑ M3.1 Background, pausable indexer (D-62, D-63). Approved, merged
 - ⏸ M3.2 Places: offline map, place groups (place **names** approved with a one-time download, D-80; the real map stays deferred)
@@ -41,7 +43,7 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☑ M4.3 False faces (D-73): join score 0.6 (D-74) and people in photo details (0.5.0). Approved, merged. Weak faces are still detected
 - ◐ **F1 Relations** (approved; done: a relation per person incl. "Me", People sorted by closeness, search "my sister" / "family". Left: family filter, relation headings in People, "just me + partner", auto albums, birthdays): mark yourself as "Me"; set each person's relation (partner, child, parent, sibling, relative, friend, colleague, other). Enables: search "my sister", "family" filter/chips, relation-grouped People view, "just me + partner" photos, auto smart albums (Family, Friends), age/birthday reminders later.
 
-- ◐ M4.4 Better face finder: YuNet (D-79), 0.8.0. Approved to start
+- ☑ M4.4 Better face finder: YuNet (D-79), 0.8.0. Approved
 
 ## M5 Search
 - ☑ M5.1 Search UI + chips, AND matching, multi-name people (D-72, 0.5.0). Approved, merged
@@ -77,7 +79,6 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 4. Lift a person out of a photo (D-81): first check the model's licence
 
 ## Ideas (not approved; ask before building)
-- Quick filter "All / Photos / Videos" at the top of albums, memories, places and people, shown only when a list holds both (owner's idea, recommended)
 - Two folders with the same name and the same parent name still look alike in Albums ("Camera (DCIM)" twice): show more of the path
 - Clean-up, more for the Clean up section (D-85): blurry shots, near-duplicates from bursts and forwards (the picture fingerprint is already saved), old screenshots
 - Locked album behind fingerprint: its photos leave Library, search, People and memories

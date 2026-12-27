@@ -231,7 +231,7 @@ class AboutPage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.s
             browse("https://$GITHUB")
         }, body.lp(MATCH, WRAP, top = 12))
         add(context.sectionTitle(context.getString(R.string.made_with)), top = 20)
-        listOf("LiteRT" to "Apache 2.0", "BlazeFace" to "Apache 2.0", "EdgeFace-XS" to context.getString(R.string.non_commercial), "GeoNames" to "CC BY 4.0").forEach { (n, l) -> add(fact(n, l)) }
+        listOf("LiteRT" to "Apache 2.0", "YuNet" to "MIT", "EdgeFace-XS" to context.getString(R.string.non_commercial), "GeoNames" to "CC BY 4.0").forEach { (n, l) -> add(fact(n, l)) }
     }
 
     private fun browse(address: String) {

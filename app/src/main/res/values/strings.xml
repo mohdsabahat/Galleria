@@ -21,6 +21,8 @@
     <string name="group_by_face">Group photos by face</string>
     <string name="group_by_face_about">Finds the people in your photos so you can name them and search for them. Everything stays on this phone.</string>
     <string name="turn_on">Turn on</string>
+    <string name="better_faces">Find more faces</string>
+    <string name="better_faces_about">Tap to download the face finder once (0.2 MB). Your photos are then read again; names stay.</string>
     <string name="needs_download">Needs a one-time 2.5 MB download</string>
     <string name="show_as_bubbles">Show as bubbles</string>
     <string name="name_and_relation">Name and relation</string>
@@ -164,7 +166,7 @@
     <string name="index_working">Reading your photos. It waits while you use the screen.</string>
     <string name="index_paused">Paused</string>
     <string name="index_done">Up to date</string>
-    <string name="index_no_model">Places are up to date. Faces need the models: Developer mode.</string>
+    <string name="index_no_model">Places are up to date. Faces need a download: open People.</string>
     <string name="pause_indexing">Pause indexing</string>
     <string name="resume_indexing">Resume indexing</string>
     <string name="installed">Installed</string>

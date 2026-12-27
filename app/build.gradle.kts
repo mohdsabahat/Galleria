@@ -15,7 +15,7 @@ android {
         targetSdk = 35
         // Raised with every merge to main (tools/check-version.sh). The code follows from the name, so local and
         // GitHub builds of one version install over each other.
-        versionName = "0.7.0"
+        versionName = "0.8.0"
         versionCode = versionName!!.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
         // Sideloaded to a Redmi Note 13 Pro (arm64) only: keeps native libs small.
         ndk { abiFilters += "arm64-v8a" }
@@ -42,6 +42,9 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
+
+    // The test copy has a name of its own, so that the two are not mixed up.
+    if (project.hasProperty("testCopy")) sourceSets.getByName("debug").res.srcDir("src/testCopy/res")
 
     packaging { jniLibs { useLegacyPackaging = true } } // compress native libs in the APK
 

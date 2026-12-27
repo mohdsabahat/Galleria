@@ -24,10 +24,8 @@ import kotlin.math.sqrt
 class Face(val x: Float, val y: Float, val w: Float, val h: Float, val score: Float, val widthPx: Int, val look: FloatArray)
 
 /**
- * Finds faces (BlazeFace, short range, on the whole picture and on 2 × 2 overlapping tiles) and describes each
- * (EdgeFace-XS on a 112 px crop aligned at eyes, nose and mouth, averaged with its mirror image).
- * A port of tools/faces/detect_align.py and embed_cache.py, so that the tuned grouping (D-19) still holds.
- * One thread only.
+ * Finds faces (YuNet, on the picture at 640 px, D-79) and describes each (EdgeFace-XS on a 112 px crop aligned at
+ * eyes, nose and corners of the mouth, averaged with its mirror image). One thread only.
  */
 class FaceReader(context: Context) : Closeable {
     private class Found(val score: Float, val box: FloatArray, val points: FloatArray)
@@ -36,12 +34,8 @@ class FaceReader(context: Context) : Closeable {
     private val matcher = interpreter(FaceModel.MATCHER.file(context))
     private val finderIn = floats(FINDER_PX * FINDER_PX * 3)
     private val matcherIn = floats(CROP_PX * CROP_PX * 3)
-    private val boxes = Array(1) { Array(ANCHORS) { FloatArray(16) } }
-    private val scores = Array(1) { Array(ANCHORS) { FloatArray(1) } }
-    private val boxOutput = finder.getOutputIndex("regressors")
-    private val scoreOutput = finder.getOutputIndex("classificators")
+    private val found = floats(CELLS * VALUES)
     private val look = Array(1) { FloatArray(matcher.getOutputTensor(0).shape()[1]) }
-    private val anchors = anchors()
     private val pixels = IntArray(FINDER_PX * FINDER_PX)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
@@ -49,14 +43,8 @@ class FaceReader(context: Context) : Closeable {
     fun read(picture: Bitmap): List<Face> {
         val w = picture.width
         val h = picture.height
-        val found = ArrayList<Found>()
-        detect(picture, Rect(0, 0, w, h), found)
-        val tw = (w * 0.6f).toInt()
-        val th = (h * 0.6f).toInt()
-        for (x in intArrayOf(0, w - tw)) for (y in intArrayOf(0, h - th)) detect(picture, Rect(x, y, x + tw, y + th), found)
-
         val kept = ArrayList<Found>()
-        found.sortedByDescending { it.score }.forEach { f -> if (kept.all { overlap(f.box, it.box) < SAME_FACE }) kept += f }
+        detect(picture).sortedByDescending { it.score }.forEach { f -> if (kept.all { overlap(f.box, it.box) < SAME_FACE }) kept += f }
         return kept.mapNotNull { f ->
             val width = f.box[2] - f.box[0]
             if (width < MIN_FACE_PX) return@mapNotNull null
@@ -65,42 +53,47 @@ class FaceReader(context: Context) : Closeable {
         }
     }
 
-    private fun detect(picture: Bitmap, part: Rect, into: MutableList<Found>) {
-        val scale = FINDER_PX.toFloat() / max(part.width(), part.height())
-        val nw = (part.width() * scale).roundToInt().coerceAtLeast(1)
-        val nh = (part.height() * scale).roundToInt().coerceAtLeast(1)
-        val ox = (FINDER_PX - nw) / 2
-        val oy = (FINDER_PX - nh) / 2
+    private fun detect(picture: Bitmap): List<Found> {
+        val scale = FINDER_PX.toFloat() / max(picture.width, picture.height)
+        val nw = (picture.width * scale).roundToInt().coerceIn(1, FINDER_PX)
+        val nh = (picture.height * scale).roundToInt().coerceIn(1, FINDER_PX)
         val canvas = Bitmap.createBitmap(FINDER_PX, FINDER_PX, Bitmap.Config.ARGB_8888)
         canvas.eraseColor(0xFF000000.toInt())
-        Canvas(canvas).drawBitmap(shrink(picture, part, nw, nh), null, Rect(ox, oy, ox + nw, oy + nh), paint)
+        Canvas(canvas).drawBitmap(shrink(picture, nw, nh), null, Rect(0, 0, nw, nh), paint)
         canvas.getPixels(pixels, 0, FINDER_PX, 0, 0, FINDER_PX, FINDER_PX)
+        canvas.recycle()
         finderIn.clear()
-        for (p in pixels) put(finderIn, p)
-        finderIn.rewind()
-        finder.runForMultipleInputsOutputs(arrayOf<Any>(finderIn), mapOf<Int, Any>(boxOutput to boxes, scoreOutput to scores))
-
-        fun x(v: Float) = (v * FINDER_PX - ox) / scale + part.left
-        fun y(v: Float) = (v * FINDER_PX - oy) / scale + part.top
-        for (i in 0 until ANCHORS) {
-            val score = (1 / (1 + exp(-scores[0][i][0].coerceIn(-100f, 100f).toDouble()))).toFloat()
-            if (score <= SCORE_MIN) continue
-            val r = boxes[0][i]
-            val ax = anchors[i * 2]
-            val ay = anchors[i * 2 + 1]
-            val cx = r[0] / FINDER_PX + ax
-            val cy = r[1] / FINDER_PX + ay
-            val bw = r[2] / FINDER_PX
-            val bh = r[3] / FINDER_PX
-            // Right eye, left eye, nose, mouth.
-            val points = FloatArray(8) { n -> if (n % 2 == 0) x(r[4 + n] / FINDER_PX + ax) else y(r[4 + n] / FINDER_PX + ay) }
-            into += Found(score, floatArrayOf(x(cx - bw / 2), y(cy - bh / 2), x(cx + bw / 2), y(cy + bh / 2)), points)
+        for (p in pixels) { // this one takes blue, green, red from 0 to 255
+            finderIn.put((p and 0xFF).toFloat())
+            finderIn.put((p shr 8 and 0xFF).toFloat())
+            finderIn.put((p shr 16 and 0xFF).toFloat())
         }
+        finderIn.rewind()
+        found.clear()
+        finder.run(finderIn, found)
+
+        val faces = ArrayList<Found>()
+        var at = 0
+        // Every value counts in cells: a fine grid for small faces, then coarser ones.
+        for (cell in intArrayOf(8, 16, 32)) for (row in 0 until FINDER_PX / cell) for (column in 0 until FINDER_PX / cell) {
+            val i = at
+            at += VALUES
+            val score = found.get(i)
+            if (score < SCORE_MIN) continue
+            fun x(v: Float) = (column + v) * cell / scale
+            fun y(v: Float) = (row + v) * cell / scale
+            val cx = found.get(i + 1)
+            val cy = found.get(i + 2)
+            val w = exp(found.get(i + 3)) / 2
+            val h = exp(found.get(i + 4)) / 2
+            faces += Found(score, floatArrayOf(x(cx - w), y(cy - h), x(cx + w), y(cy + h)), FloatArray(10) { n -> found.get(i + 5 + n).let { if (n % 2 == 0) x(it) else y(it) } })
+        }
+        return faces
     }
 
-    /** Halving first keeps a large picture from turning to noise at 128 px. */
-    private fun shrink(picture: Bitmap, part: Rect, w: Int, h: Int): Bitmap {
-        var b = Bitmap.createBitmap(picture, part.left, part.top, part.width(), part.height())
+    /** Halving first keeps a large picture from turning to noise. */
+    private fun shrink(picture: Bitmap, w: Int, h: Int): Bitmap {
+        var b = picture
         while (b.width >= w * 2 && b.height >= h * 2) b = Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true)
         return b
     }
@@ -138,23 +131,13 @@ class FaceReader(context: Context) : Closeable {
         /** Photos are read at this size: big enough for a face in a group, small enough to be quick. */
         const val MAX_SIDE = 2000
         private const val MIN_FACE_PX = 40
-        private const val SCORE_MIN = 0.5f
+        private const val SCORE_MIN = 0.6f // weaker ones never join anybody (D-74)
         private const val SAME_FACE = 0.3f
-        private const val FINDER_PX = 128
+        private const val FINDER_PX = 640
         private const val CROP_PX = 112
-        private const val ANCHORS = 896
-        private val TEMPLATE = floatArrayOf(38.29f, 51.70f, 73.53f, 51.50f, 56.03f, 71.74f, 56.00f, 92.37f)
-
-        /** 16 × 16 × 2 and 8 × 8 × 6 cell centres, as x, y pairs. */
-        private fun anchors(): FloatArray {
-            val a = FloatArray(ANCHORS * 2)
-            var i = 0
-            for ((grid, each) in listOf(16 to 2, 8 to 6)) for (y in 0 until grid) for (x in 0 until grid) repeat(each) {
-                a[i++] = (x + 0.5f) / grid
-                a[i++] = (y + 0.5f) / grid
-            }
-            return a
-        }
+        private const val CELLS = 80 * 80 + 40 * 40 + 20 * 20
+        private const val VALUES = 15 // score, box, five points
+        private val TEMPLATE = floatArrayOf(38.29f, 51.70f, 73.53f, 51.50f, 56.03f, 71.74f, 41.55f, 92.37f, 70.73f, 92.20f)
 
         /**
          * The turn, size and shift that bring the points [from] (x, y pairs) closest to [to]:
@@ -192,7 +175,7 @@ class FaceReader(context: Context) : Closeable {
             return v
         }
 
-        /** Both models take RGB from -1 to 1. */
+        /** The matcher takes RGB from -1 to 1. */
         private fun put(to: FloatBuffer, pixel: Int) {
             to.put(((pixel shr 16 and 0xFF) - 127.5f) / 127.5f)
             to.put(((pixel shr 8 and 0xFF) - 127.5f) / 127.5f)

@@ -2,8 +2,9 @@ package dev.sabahat.photos.domain
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
+import java.nio.ShortBuffer
 import kotlin.concurrent.thread
+import kotlin.math.roundToInt
 
 /**
  * Which faces are the same person: the Kotlin port of tools/faces/cluster_faces.py (D-19). Plain code, no Android.
@@ -26,6 +27,7 @@ object FaceGrouping {
     private const val CORE_SCORE = 0.85f
     private const val CORE_PX = 60
     private const val CORE_DIST = 0.60f
+    private const val MAX_CORE = 10_000 // 100 MB of distances; an app may have 256 MB. The largest faces go first
     private const val MERGE_SIM = 0.60f
     private const val ASK_SIM = 0.45f
     private const val ASSIGN_SIM = 0.55f
@@ -33,12 +35,16 @@ object FaceGrouping {
     const val ASSIGN_SCORE = 0.6f // below this the detector is often wrong: hands, cloth (D-74)
     const val MIN_CLUSTER = 3
 
+    private const val STEPS = 10_000
+    private const val NEVER = Short.MAX_VALUE
+
     private class Group(val faces: MutableList<Int>, val sum: FloatArray) {
         var centre = unit(sum)
     }
 
     fun group(faces: List<Face>, same: List<Pair<Int, Int>> = emptyList(), different: List<Pair<Int, Int>> = emptyList()): Result {
-        val core = faces.indices.filter { faces[it].score >= CORE_SCORE && faces[it].widthPx >= CORE_PX }.toIntArray()
+        val core = faces.indices.filter { faces[it].score >= CORE_SCORE && faces[it].widthPx >= CORE_PX }
+            .let { all -> if (all.size <= MAX_CORE) all else all.sortedByDescending { faces[it].widthPx }.take(MAX_CORE).sorted() }.toIntArray()
         val cluster = linkage(faces, core, different) // position in core -> cluster number
 
         val at = HashMap<Int, Int>() // face -> position in core
@@ -125,15 +131,14 @@ object FaceGrouping {
 
     /**
      * Average-linkage clustering by nearest-neighbour chains, cut at [CORE_DIST]. The distances of all pairs are kept
-     * outside the Java heap (6,000 faces are 72 MB). A pair that may not be joined is infinitely far apart, and
+     * as whole steps of 1/[STEPS] in two bytes each (6,000 faces are 36 MB). A pair that may not be joined is infinitely far apart, and
      * averaging keeps it so for every cluster that holds it.
      */
     private fun linkage(faces: List<Face>, core: IntArray, different: List<Pair<Int, Int>>): IntArray {
         val n = core.size
         if (n < 2) return IntArray(n)
         val pairs = n.toLong() * (n - 1) / 2
-        require(pairs * 4 < Int.MAX_VALUE) { "too many faces" }
-        val d = ByteBuffer.allocateDirect((pairs * 4).toInt()).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        val d = ByteBuffer.allocateDirect((pairs * 2).toInt()).order(ByteOrder.nativeOrder()).asShortBuffer()
         fun index(i: Int, j: Int): Int {
             val a = if (i < j) i else j
             val b = if (i < j) j else i
@@ -146,7 +151,7 @@ object FaceGrouping {
                 while (i < n - 1) {
                     val a = faces[core[i]].look
                     val from = index(i, i + 1)
-                    for (j in i + 1 until n) d.put(from + j - i - 1, 1f - dot(a, faces[core[j]].look))
+                    for (j in i + 1 until n) d.put(from + j - i - 1, ((1f - dot(a, faces[core[j]].look)) * STEPS).roundToInt().toShort())
                     i += workers
                 }
             }
@@ -157,12 +162,12 @@ object FaceGrouping {
         for ((a, b) in different) {
             val i = at[a] ?: continue
             val j = at[b] ?: continue
-            if (i != j) d.put(index(i, j), Float.POSITIVE_INFINITY)
+            if (i != j) d.put(index(i, j), NEVER)
         }
         return chain(d, n, ::index)
     }
 
-    private fun chain(d: FloatBuffer, n: Int, index: (Int, Int) -> Int): IntArray {
+    private fun chain(d: ShortBuffer, n: Int, index: (Int, Int) -> Int): IntArray {
         val active = BooleanArray(n) { true }
         val size = IntArray(n) { 1 }
         val joinedTo = IntArray(n) { it }
@@ -178,19 +183,21 @@ object FaceGrouping {
             val a = chain[length - 1]
             val before = if (length > 1) chain[length - 2] else -1
             var b = before
-            var nearest = if (before >= 0) d.get(index(a, before)) else Float.POSITIVE_INFINITY
+            var nearest = if (before >= 0) d.get(index(a, before)) else NEVER
             for (x in 0 until n) if (active[x] && x != a) {
                 val distance = d.get(index(a, x))
                 if (distance < nearest) { nearest = distance; b = x }
             }
-            if (b < 0 || nearest > CORE_DIST) { // nothing can come closer later: this cluster is finished
+            if (b < 0 || nearest > CORE_DIST * STEPS) { // nothing can come closer later: this cluster is finished
                 active[a] = false
                 left--
                 length--
             } else if (b == before) {
                 for (x in 0 until n) if (active[x] && x != a && x != b) {
                     val to = index(a, x)
-                    d.put(to, (size[a] * d.get(to) + size[b] * d.get(index(b, x))) / (size[a] + size[b]))
+                    val p = d.get(to)
+                    val q = d.get(index(b, x))
+                    d.put(to, if (p == NEVER || q == NEVER) NEVER else ((size[a].toFloat() * p + size[b].toFloat() * q) / (size[a] + size[b])).roundToInt().toShort())
                 }
                 size[a] += size[b]
                 active[b] = false

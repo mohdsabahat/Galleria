@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.Samples.Place
 import dev.sabahat.photos.ui.*
+import dev.sabahat.photos.ui.collections.MixedListScreen
 import dev.sabahat.photos.ui.grid.HeaderOverlay
 import dev.sabahat.photos.ui.settings.SettingsScreen
 import kotlin.math.hypot
@@ -68,7 +69,7 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
         card.contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
     }
 
-    private fun open(p: Place) = shell.push(PhotoListScreen(shell, p.name, context.getString(R.string.sample_data_after, resources.getQuantityString(R.plurals.photo_count, p.count, p.count)), p.ids))
+    private fun open(p: Place) = shell.push(MixedListScreen(shell, p.name, context.getString(R.string.sample_data_after, resources.getQuantityString(R.plurals.photo_count, p.count, p.count)), p.ids))
 
     override fun onInsets(top: Int, bottom: Int) {
         header.setTopInset(top)
