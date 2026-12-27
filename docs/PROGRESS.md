@@ -1,6 +1,6 @@
 # Progress
 
-**Updated:** 2026-12-27
+**Updated:** 2026-12-28
 
 ## Current state
 - `main` = M1, M2.1, M2.2, glass dock, Collections tab, videos in the grid, clean copy, approved M2–M6 screen designs (pushed to GitHub).
@@ -22,8 +22,12 @@ Themed icon, copies of a video, the look of the copies list in the light theme, 
 ## Next step
 **0.6.0 is approved and on the phone, not merged to main yet** (owner's wish): branch `feature/select-and-on-this-day` (D-75 to D-78, changelog D-83). The next work starts from it on `feature/0.7.0`.
 Not checked: deleting and favouriting several, a pinch while choosing, the content of several clean copies, screen reader, large text, a day with only "This week in".
-**0.7.0 waits for approval** on `feature/0.7.0` (on the phone, not committed): Clean up section with Large videos (D-85). Checked by reading the screen's text, no screenshots (owner's wish: they cost tokens); not checked: the look of the size labels, deleting a video from the list.
-After that: backup (M6.1), then the YuNet face finder (D-79), place names (D-80).
+**0.7.0** on `feature/0.7.0`: Clean up section with Large videos (D-85) is approved and committed. **Backup and restore (M6.1, D-86) is approved** and committed.
+Checked on the phone with a second copy of the app (`-PtestCopy`, D-87; removed again): 27 named people, 7,598 photos and 8,014 faces came back the same, in debug and release builds; the file (7.9 MB) also opened with an independent Python reader; 500 photos missing; favourites; wrong password, cut, newer and foreign files are refused. Saving and restoring take about 30 s each at most.
+Not checked: a real second phone, saving to Drive, a restore while photos are being indexed, a favourite video, the look of the pages (no screenshots), light theme, large text.
+Open questions: albums leave out videos (folders with only videos are missing), memories are camera photos only by design (D-42).
+After that: the YuNet face finder (D-79; decide what happens to old backups), place names (D-80).
+If a release build fails on a locked `classes.dex`, the Gradle process holds it: build again later, or into another folder.
 Not checked: tapping a face in photo details, the search filter sheets, recent-search removal, light theme, large text.
 Phone data backed up 2026-12-27 to `%USERPROFILE%\Galleria-backups\` (outside the repo; take `index.db` with its `-wal`, D-69).
 

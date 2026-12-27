@@ -127,6 +127,32 @@
     <string name="backup_about">One encrypted file, saved where you choose: this phone or Drive.</string>
     <string name="back_up_now">Back up now</string>
     <string name="restore">Restore from a file</string>
+    <string name="last_backup">Last backup %1$s</string>
+    <string name="backup_password">Choose a password</string>
+    <string name="backup_password_about">You need it to restore. Nobody can open the backup without it, not even you, so keep it somewhere safe.</string>
+    <string name="password">Password</string>
+    <string name="password_again">Password again</string>
+    <string name="password_short">Use at least %1$d characters</string>
+    <string name="password_differs">The two passwords differ</string>
+    <string name="choose_place">Choose where to save</string>
+    <string name="backing_up">Backing up and checking the file…</string>
+    <string name="backup_done">Saved and checked: %1$d named people, %2$s photos known.</string>
+    <string name="backup_failed">The backup could not be saved. Try another place.</string>
+    <string name="open_backup">Open backup</string>
+    <string name="opening_backup">Opening the backup…</string>
+    <string name="restore_question">Restore this backup?</string>
+    <string name="restore_about">Made %1$s: %2$d named people, %3$s photos known, %4$d favourites.\n\nPeople, names and corrections on this phone are replaced by those in the backup. Favourites are added. Copy your photos to this phone first: only photos that are here can be matched.</string>
+    <string name="restore_now">Replace and restore</string>
+    <string name="restoring">Matching your photos…</string>
+    <string name="restored">Restored</string>
+    <string name="restored_about">%1$s of %2$s photos were found on this phone.</string>
+    <string name="download_models">Download the face models</string>
+    <string name="done">Done</string>
+    <string name="wrong_password">Wrong password, or the file is damaged</string>
+    <string name="not_a_backup">This file is not a backup</string>
+    <string name="newer_backup">This backup was made by a newer version. Update the app first.</string>
+    <string name="other_model_backup">This backup was made with other face models and cannot be used here</string>
+    <string name="restore_failed">The backup could not be restored. Nothing was changed.</string>
     <string name="backup_what">What is in it</string>
     <string name="backup_no_photos">Your photos are not included.</string>
     <string name="photo_index">Photo index</string>
@@ -366,7 +392,7 @@
     <string-array name="backup_contents">
         <item>People, names and relations</item>
         <item>Face data and your yes/no answers</item>
-        <item>Favourites and renamed places</item>
+        <item>Favourites</item>
         <item>Settings and pinned apps</item>
     </string-array>
 </resources>

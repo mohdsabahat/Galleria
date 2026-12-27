@@ -2,7 +2,9 @@
 
 One section per version, newest first, written for the people who use the app. The section of a version becomes the text of its GitHub release, so keep the `## x.y.z (date)` headings and plain `-` lists.
 
-## 0.7.0 (2026-12-27)
+## 0.7.0 (2026-12-28)
+- Back up people, names, corrections, favourites and settings to one file, locked with a password you choose
+- Restore that file here or on a new phone: your photos are recognised by their content. Photos themselves are not in the backup
 - New "Clean up" section in Collections: large videos, exact copies and trash in one place
 - Large videos lists the biggest first with their sizes, so you see at once what takes the most space
 

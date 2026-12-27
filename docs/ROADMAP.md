@@ -47,7 +47,7 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ◐ M5.3 "not" in search (D-78), 0.6.0. Approved, not merged yet
 
 ## M6 Backup & Dev mode
-- ☐ M6.1 Encrypted versioned backup/restore (include relations)
+- ☑ M6.1 Encrypted versioned backup/restore, relations included (D-86)
 - ☐ M6.2 Developer mode for face model
 
 ## M7 Polish

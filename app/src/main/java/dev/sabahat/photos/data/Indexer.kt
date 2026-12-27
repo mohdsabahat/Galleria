@@ -1,5 +1,7 @@
 package dev.sabahat.photos.data
 
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -30,6 +32,12 @@ object Indexer {
     private lateinit var app: Context
     private lateinit var db: IndexDb
     private val main = Handler(Looper.getMainLooper())
+
+    /** Held while one file or the grouping is worked on. */
+    private val busy = ReentrantLock(true) // fair: a waiting backup gets its turn between two files
+
+    /** Run [work] on the index while the indexer does nothing. Blocking. */
+    fun <T> alone(work: (IndexDb) -> T): T = busy.withLock { work(db) }
 
     // All guarded by `lock`.
     private val lock = Object()
@@ -128,35 +136,37 @@ object Indexer {
 
                 val faces = prefs.getBoolean(PREF_FACES, false) && FaceModel.ready(app)
                 if (!faces) { reader?.close(); reader = null }
-                val next = db.next(faces, mayLocate())
-                if (next == null) {
-                    reader?.close(); reader = null
-                    if (faces) group()
-                    synchronized(lock) {
-                        if (stale) return@synchronized
-                        job?.let { main.post(it) }
-                        job = null
-                        thread = null
-                        return
+                busy.withLock {
+                    val next = db.next(faces, mayLocate())
+                    if (next == null) {
+                        reader?.close(); reader = null
+                        if (faces) group()
+                        synchronized(lock) {
+                            if (stale) return@synchronized
+                            job?.let { main.post(it) }
+                            job = null
+                            thread = null
+                            return
+                        }
+                        return@withLock
                     }
-                    continue
+                    val from = SystemClock.elapsedRealtime()
+                    db.attempt(next.id)
+                    val info = if (next.info) timed(0) { FileReader.info(app, next.id) } else null
+                    info?.color?.let { colors?.invoke(next.id, it) }
+                    val place = if (next.location) timed(1) { FileReader.place(app, next.id) } else null
+                    val found = if (!next.faces) null else if (next.video) emptyList() else {
+                        val r = reader ?: FaceReader(app).also { reader = it }
+                        // A picture that cannot be decoded counts as looked at: trying again would not help.
+                        timed(2) { FileReader.picture(app, next.id, FaceReader.MAX_SIDE) }?.let { p -> timed(3) { r.read(p) }.also { p.recycle() } } ?: emptyList()
+                    }
+                    // An unreadable location is not tried for ever: it is saved as "none".
+                    db.save(next.id, info, place ?: if (next.location) IndexDb.Place(null, null) else null, found)
+                    busyMs += SystemClock.elapsedRealtime() - from
+                    if (++files % 100 == 0) Log.i(TAG, report())
+                    notifyChanged()
+                    if (files % GROUP_EVERY == 0 && faces) group() // the first run is long: people show up on the way
                 }
-                val from = SystemClock.elapsedRealtime()
-                db.attempt(next.id)
-                val info = if (next.info) timed(0) { FileReader.info(app, next.id) } else null
-                info?.color?.let { colors?.invoke(next.id, it) }
-                val place = if (next.location) timed(1) { FileReader.place(app, next.id) } else null
-                val found = if (!next.faces) null else if (next.video) emptyList() else {
-                    val r = reader ?: FaceReader(app).also { reader = it }
-                    // A picture that cannot be decoded counts as looked at: trying again would not help.
-                    timed(2) { FileReader.picture(app, next.id, FaceReader.MAX_SIDE) }?.let { p -> timed(3) { r.read(p) }.also { p.recycle() } } ?: emptyList()
-                }
-                // An unreadable location is not tried for ever: it is saved as "none".
-                db.save(next.id, info, place ?: if (next.location) IndexDb.Place(null, null) else null, found)
-                busyMs += SystemClock.elapsedRealtime() - from
-                if (++files % 100 == 0) Log.i(TAG, report())
-                notifyChanged()
-                if (files % GROUP_EVERY == 0 && faces) group() // the first run is long: people show up on the way
             }
         } catch (e: Throwable) {
             Log.e(TAG, "stopped", e) // tried again the next time the app is opened

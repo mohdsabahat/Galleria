@@ -50,6 +50,13 @@ class PhotoActions(private val activity: Activity, private val fail: (Int) -> Un
         try { activity.startActivityForResult(i, code) } catch (_: Exception) { fail(R.string.no_app) }
     }
 
+    /** The owner chooses where a new file goes: this phone or a cloud app. */
+    fun createFile(name: String, done: (Uri) -> Unit) {
+        val code = expect { ok -> picked?.takeIf { ok }?.let(done) }
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name)
+        try { activity.startActivityForResult(i, code) } catch (_: Exception) { fail(R.string.no_app) }
+    }
+
     /** Android asks the owner to confirm; [done] runs only when it happened. */
     fun setTrashed(ids: List<Long>, trashed: Boolean, done: () -> Unit) {
         if (hasTrash) ask(MediaStore.createTrashRequest(cr, ids.map(::photoUri), trashed).intentSender) { if (it) done() }

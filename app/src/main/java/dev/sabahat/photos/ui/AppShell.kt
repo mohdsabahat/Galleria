@@ -238,7 +238,7 @@ class AppShell(
         hideKeyboard()
         s.closing = true
         s.onRemoved()
-        if (stack.isEmpty()) pages[tab]?.onShown()
+        (stack.lastOrNull() ?: pages[tab])?.onShown()
         updateBelow()
         if (!s.animateOut { removeView(s) }) {
             s.animate().alpha(0f).translationX(if (s is ViewerScreen) 0f else width / 6f).setDuration(160).withEndAction { removeView(s) }.start()

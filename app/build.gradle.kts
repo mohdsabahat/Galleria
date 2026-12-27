@@ -10,6 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.sabahat.photos"
+        if (project.hasProperty("testCopy")) applicationIdSuffix = ".test" // -PtestCopy: beside the real app, with its own data
         minSdk = 29
         targetSdk = 35
         // Raised with every merge to main (tools/check-version.sh). The code follows from the name, so local and

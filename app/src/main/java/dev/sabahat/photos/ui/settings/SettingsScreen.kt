@@ -15,8 +15,10 @@ import dev.sabahat.photos.ml.FaceModel
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.people.PeopleScreen
 
-/** Appearance and the grouping switch work; so do the dock choices in Developer mode; the rest is design only. */
+/** Appearance, backup and the grouping switch work; so do the dock choices in Developer mode. */
 class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getString(R.string.settings)) {
+    private val backup = settingRow(R.drawable.ic_backup, context.getString(R.string.backup), lastBackup(shell)) { shell.push(BackupPage(shell)) }
+
     init {
         add(context.sectionTitle(context.getString(R.string.appearance)), top = 8)
         body.addView(context.choiceChips(resources.getStringArray(R.array.themes).toList(), shell.prefs.getInt(AppShell.PREF_THEME, 0)) {
@@ -41,11 +43,13 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
                 shell.refreshPeople()
             }
         }, top = 16)
-        row(settingRow(R.drawable.ic_backup, context.getString(R.string.backup), context.getString(R.string.never_backed_up)) { shell.push(BackupPage(shell)) })
+        row(backup)
         row(settingRow(R.drawable.ic_storage, context.getString(R.string.storage), context.getString(R.string.storage_about)) { shell.push(StoragePage(shell)) })
         row(settingRow(R.drawable.ic_code, context.getString(R.string.developer_mode), context.getString(R.string.developer_about)) { shell.push(DeveloperPage(shell)) })
         row(settingRow(R.drawable.ic_info, context.getString(R.string.about), context.getString(R.string.about_about)) { shell.push(AboutPage(shell)) })
     }
+
+    override fun onShown() { ((backup as ViewGroup).getChildAt(1) as ViewGroup).value().text = lastBackup(shell) }
 
     private fun askToDownload(grouping: Switch) = shell.push(Sheet(shell, context.getString(R.string.group_by_face)) { sheet ->
         addView(context.secondary(context.getString(R.string.group_by_face_about), 15), lp(MATCH, WRAP, start = 20, end = 20))
@@ -68,19 +72,6 @@ internal fun PageScreen.fact(name: String, value: String) = context.row {
     minimumHeight = dp(44)
     addView(context.label(name, 15), lp(0, WRAP, 1f))
     addView(context.label(value, 15, context.getColor(R.color.text_secondary)), lp(WRAP, WRAP, start = 12))
-}
-
-class BackupPage(shell: AppShell) : PageScreen(shell, shell.context.getString(R.string.backup)) {
-    init {
-        add(context.label(context.getString(R.string.backup_about), 15), top = 8)
-        add(context.button(context.getString(R.string.back_up_now)) { shell.notBuilt() }, top = 20)
-        add(context.button(context.getString(R.string.restore), primary = false) { shell.notBuilt() }, top = 10)
-        add(context.sectionTitle(context.getString(R.string.backup_what)), top = 28)
-        resources.getStringArray(R.array.backup_contents).forEach {
-            add(context.row { addView(context.icon(R.drawable.ic_check), lp(24, 24, end = 12)); addView(context.label(it, 15), lp(0, WRAP, 1f)) }, top = 12)
-        }
-        add(context.secondary(context.getString(R.string.backup_no_photos)), top = 16)
-    }
 }
 
 /** Text that can change, on the right of a [fact] row. */
