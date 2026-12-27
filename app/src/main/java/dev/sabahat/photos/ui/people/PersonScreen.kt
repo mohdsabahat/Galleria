@@ -38,11 +38,28 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
         setBackgroundColor(context.getColor(R.color.background))
     }
     private var bottom = 0
+    private var faces = emptyMap<Long, FaceRef>()
+    private var counts = emptyMap<Long, Int>()
+    private var closeUps = false
+    private var visible = person.ids.size // photos not in the trash
 
     init {
+        // The face the app means, in place of each photo: the way to see who is who before moving.
+        lateinit var switch: ImageView
+        switch = header.addAction(R.drawable.ic_face, context.getString(R.string.show_faces)) {
+            closeUps = !closeUps
+            switch.isSelected = closeUps
+            switch.setImageResource(if (closeUps) R.drawable.ic_library else R.drawable.ic_face)
+            switch.contentDescription = context.getString(if (closeUps) R.string.show_photos else R.string.show_faces)
+            refill()
+        } as ImageView
+        outline = { id -> faces[id]?.takeIf { (counts[id] ?: 1) > 1 } } // alone in the photo needs no pointing out
         header.addAction(R.drawable.ic_edit, context.getString(R.string.name_and_relation)) { edit() }
         chips = chipHost
-        bar.addView(cover, bar.lp(MATCH, WRAP, bottom = 8))
+        bar.addView(context.row {
+            addView(context.button(context.getString(R.string.delete), primary = false) { delete() }.apply { setTextColor(context.getColor(R.color.delete)) }, lp(0, WRAP, 1f))
+            addView(cover, lp(0, WRAP, 1f, start = 12))
+        }, bar.lp(MATCH, WRAP, bottom = 8))
         bar.addView(context.row {
             addView(context.button(context.getString(R.string.not_this_person), primary = false) { move(PeopleStore.NOBODY) }, lp(0, WRAP, 1f, end = 6))
             addView(context.button(context.getString(R.string.move_to)) { pickPerson() }, lp(0, WRAP, 1f, start = 6))
@@ -68,10 +85,14 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
 
     /** The chips and the heading, from what the index says now. Everybody in a picture counts, named or not. */
     private fun fill() {
-        val faces = Indexer.people.facesPerPhoto(person.id)
+        counts = Indexer.people.facesPerPhoto(person.id)
+        faces = Indexer.people.faceOf(person.id)
+        tileFace = if (closeUps) faces::get else null
+        val all = person.ids.filterNot(shell::isTrashed).toLongArray()
+        visible = all.size
         val groups = resources.getStringArray(R.array.person_filters).mapIndexed { i, name ->
-            Triple(i, name, if (i == 0) person.ids else person.ids.filter { id ->
-                val n = faces[id] ?: 1
+            Triple(i, name, if (i == 0) all else all.filter { id ->
+                val n = counts[id] ?: 1
                 if (i == 4) n >= 4 else n == i
             }.toLongArray())
         }.filter { it.third.isNotEmpty() } // a chip without photos is left out
@@ -92,15 +113,28 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
         marks()
     }
 
+    /** [fill] again, staying at the same place in the grid. */
+    private fun refill() {
+        val place = rv.layoutManager?.onSaveInstanceState()
+        fill()
+        rv.layoutManager?.onRestoreInstanceState(place)
+    }
+
+    override fun onTrashChanged(restored: Long?) {
+        if (person.ids.all(shell::isTrashed)) shell.close(this) else refill()
+    }
+
+    private fun delete() = shell.delete(selected.take(TrashScreen.MAX_AT_ONCE)) { selected.clear() }
+
     private fun marks() {
         (rv.adapter as PhotoGridAdapter).mark(rv, if (selected.isEmpty()) null else { id -> if (id in selected) 2 else 1 })
         bar.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
         cover.visibility = if (selected.size == 1) View.VISIBLE else View.GONE
-        rv.setPadding(rv.paddingLeft, rv.paddingTop, rv.paddingRight, bottom + if (selected.isEmpty()) 0 else dp(130))
+        rv.setPadding(rv.paddingLeft, rv.paddingTop, rv.paddingRight, bottom + if (selected.isEmpty()) 0 else dp(140))
         header.setTitle(context.nameOf(person))
         header.setSubtitle(
             if (selected.isNotEmpty()) context.getString(R.string.selected_count, selected.size)
-            else listOfNotNull(person.relation, resources.getQuantityString(R.plurals.photo_count, person.count, person.count)).joinToString(" · "),
+            else listOfNotNull(person.relation, resources.getQuantityString(R.plurals.photo_count, visible, visible)).joinToString(" · "),
         )
     }
 

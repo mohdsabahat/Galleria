@@ -5,6 +5,7 @@ import android.view.View
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.FaceRef
 import dev.sabahat.photos.ui.grid.HeaderOverlay
 import dev.sabahat.photos.ui.grid.PhotoGridAdapter
 import dev.sabahat.photos.ui.settings.SettingsScreen
@@ -18,6 +19,12 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
     protected var chips: View? = null
         set(value) { field = value; value?.let { addView(it, LayoutParams(MATCH, WRAP)) } }
 
+    /** For a person: tiles show this face in place of the photo. */
+    protected var tileFace: ((Long) -> FaceRef?)? = null
+
+    /** For a person: the face the viewer points out. */
+    protected var outline: ((Long) -> FaceRef?)? = null
+
     init {
         setBackgroundColor(context.getColor(R.color.background))
         isClickable = true
@@ -27,7 +34,7 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
     }
 
-    protected fun show(ids: LongArray) { shown = ids; rv.showPhotos(shell, ids, ::tap) }
+    protected fun show(ids: LongArray) { shown = ids; rv.showPhotos(shell, ids, ::tap, tileFace, outline) }
 
     /** True when the tap was used here, so the photo does not open. */
     protected open fun tap(id: Long) = false
@@ -69,9 +76,13 @@ fun photoGrid(shell: AppShell): RecyclerView {
     }
 }
 
-fun RecyclerView.showPhotos(shell: AppShell, all: LongArray, tap: (Long) -> Boolean = { false }) {
+fun RecyclerView.showPhotos(
+    shell: AppShell, all: LongArray, tap: (Long) -> Boolean = { false },
+    tileFace: ((Long) -> FaceRef?)? = null, outline: ((Long) -> FaceRef?)? = null,
+) {
     val ids = all.filterNot(shell::isTrashed).toLongArray()
     lateinit var photos: PhotoGridAdapter
-    photos = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { if (!tap(ids[it])) shell.openViewer(ids, it, photos.tiles(this)) }
+    photos = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { if (!tap(ids[it])) shell.openViewer(ids, it, photos.tiles(this), outline = outline) }
+    photos.face = tileFace
     adapter = photos
 }

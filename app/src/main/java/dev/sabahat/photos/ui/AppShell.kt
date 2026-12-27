@@ -1,6 +1,7 @@
 package dev.sabahat.photos.ui
 
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.FaceRef
 import android.app.Activity
 import android.content.Context
 import android.os.Build
@@ -273,7 +274,8 @@ class AppShell(
     }
 
     /** With [tiles] the photo grows out of its tile and shrinks back into it. */
-    fun openViewer(ids: LongArray, index: Int, tiles: TileSource? = null, showCopies: Boolean = true) = push(ViewerScreen(this, ids, index, tiles, showCopies = showCopies))
+    fun openViewer(ids: LongArray, index: Int, tiles: TileSource? = null, showCopies: Boolean = true, outline: ((Long) -> FaceRef?)? = null) =
+        push(ViewerScreen(this, ids, index, tiles, showCopies = showCopies, outline = outline))
 
     // ---------------------------------------------------------------- trash
 

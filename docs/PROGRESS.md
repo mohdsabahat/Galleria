@@ -20,7 +20,7 @@
 Themed icon, copies of a video, the look of the copies list in the light theme, Developer mode > Load file.
 
 ## Next step
-M4.1 is approved and merged (0.3.0; D-67, D-68). Next: what is left of M4.2 (bubbles, grid, person page and chips already run on real data) and F1 (relations are saved from the name sheet; search does not use them yet). Speed test re-run still pending. Not checked by eye: a changed cover on the People screen; moving to an existing person.
+M4.2 and the update button are on the phone (branch `feature/m4.2-person-page`, 0.4.0, not committed; D-70, D-71), waiting for approval. Checked: face tiles, face square, Delete up to Android's confirmation (then denied), update check says latest. Scrolling: library 1 janky frame of 4,562 (median 12 ms), face tiles 1 of 6,048. Not checked: a real delete and Undo from a person, the Download button (needs a newer release). After that: M5.1 search (still sample data).
 
 ## GitHub
 `main` pushed to github.com/mohdsabahat/Galleria; the build passes. No release yet: the signing secrets are not set (D-14).

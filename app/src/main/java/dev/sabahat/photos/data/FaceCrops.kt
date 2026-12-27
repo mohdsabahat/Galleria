@@ -34,6 +34,7 @@ object FaceCrops {
         view.tag = key
         memory.get(key)?.let { view.setImageBitmap(it); return }
         worker.execute {
+            if (view.tag != key) return@execute // scrolled past while waiting
             var picture = load(context, key, face) ?: return@execute
             if (mosaic) picture = Bitmap.createScaledBitmap(picture, 3, 3, true)
             memory.put(key, picture)

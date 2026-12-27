@@ -172,10 +172,20 @@ class PeopleStore(private val db: IndexDb) {
             .sortedWith(compareByDescending<Person> { it.count }.thenBy { it.id })
     }
 
-    /** How many faces each photo of [person] has, everybody counted. */
+    /**
+     * How many people are in each photo of [person], named or not. A face less than a third as high as the biggest one
+     * there is somebody in the background and is not counted.
+     */
     fun facesPerPhoto(person: Int): Map<Long, Int> = db.readableDatabase.rawQuery(
-        "SELECT photo, COUNT(*) FROM faces WHERE photo IN (SELECT photo FROM faces WHERE person = $person) GROUP BY photo", null,
+        "SELECT f.photo, COUNT(*) FROM faces f JOIN (SELECT photo, MAX(h) AS top FROM faces" +
+            " WHERE photo IN (SELECT photo FROM faces WHERE person = $person) GROUP BY photo) b ON b.photo = f.photo" +
+            " WHERE f.person = $person OR f.h * 3 >= b.top GROUP BY f.photo", null,
     ).use { c -> HashMap<Long, Int>().apply { while (c.moveToNext()) put(c.getLong(0), c.getInt(1)) } }
+
+    /** Where [person] is in each of their photos. */
+    fun faceOf(person: Int): Map<Long, FaceRef> = db.readableDatabase.rawQuery("SELECT photo, x, y, w, h FROM faces WHERE person = $person ORDER BY px", null).use { c ->
+        HashMap<Long, FaceRef>().apply { while (c.moveToNext()) put(c.getLong(0), FaceRef(c.getLong(0), c.getFloat(1), c.getFloat(2), c.getFloat(3), c.getFloat(4))) }
+    }
 
     fun name(person: Int, name: String, relation: String?) = write { d ->
         row(d, person)

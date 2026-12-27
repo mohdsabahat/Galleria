@@ -38,6 +38,7 @@ import androidx.print.PrintHelper
 import dev.sabahat.photos.data.AppFolder
 import dev.sabahat.photos.data.CleanCopy
 import dev.sabahat.photos.data.ExactCopies
+import dev.sabahat.photos.data.FaceRef
 import dev.sabahat.photos.data.PhotoDetails
 import dev.sabahat.photos.data.PhotoFiles
 import dev.sabahat.photos.data.PrivacyCheck
@@ -63,6 +64,7 @@ class ViewerScreen(
     private val tiles: TileSource? = null,
     private val inTrash: Boolean = false,
     private val showCopies: Boolean = true,
+    private val outline: ((Long) -> FaceRef?)? = null, // whose face to point out, opened from a person
 ) : Screen(shell.context) {
     override val darkTop = true
     private var ids = all
@@ -221,6 +223,11 @@ class ViewerScreen(
             val found = ExactCopies.of(app, id) { closed || shown != id }
             if (found.isNotEmpty()) post { if (!closed && shown == id) showCopies(found) }
         }.apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    private val pointOut = Runnable {
+        val f = outline?.invoke(ids[index])
+        current()?.pointOut(f?.let { RectF(it.x, it.y, it.x + it.w, it.y + it.h) })
     }
 
     private fun current(): ZoomImageView? = pager.findViewHolderForAdapterPosition(index)?.itemView as? ZoomImageView
@@ -410,6 +417,8 @@ class ViewerScreen(
         identical = emptyList()
         copies.animate().cancel()
         copies.visibility = View.GONE
+        removeCallbacks(pointOut)
+        if (outline != null && id !in Videos) postDelayed(pointOut, POINT_OUT_MS) // once the photo has settled
         removeCallbacks(findCopies)
         if (showCopies && !inTrash) postDelayed(findCopies, SETTLED_MS) // not for photos that are only swiped past
         background {
@@ -682,6 +691,7 @@ class ViewerScreen(
         closed = true
         removeCallbacks(autoHide)
         removeCallbacks(findCopies)
+        removeCallbacks(pointOut)
         shell.setImmersive(false)
         lastFrame = video.frame()
         video.stop()
@@ -762,5 +772,6 @@ private const val STIFFNESS = 380f
 private const val FIRST_HIDE_MS = 1500L
 private const val NEXT_HIDE_MS = 2500L
 private const val SETTLED_MS = 250L
+private const val POINT_OUT_MS = 400L
 private const val PREF_PINNED = "pinned_apps"
 private const val MAX_PINNED = 4
