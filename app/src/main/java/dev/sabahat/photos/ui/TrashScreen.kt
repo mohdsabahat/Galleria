@@ -35,9 +35,9 @@ class TrashScreen(private val shell: AppShell) : Screen(shell.context) {
     private val delete = context.button(context.getString(R.string.delete_forever), primary = false) { deleteForever() }.apply { setTextColor(context.getColor(R.color.delete)) }
     private val bar = context.row { setPadding(dp(16), dp(12), dp(16), dp(12)); isClickable = true; setBackgroundColor(context.getColor(R.color.background)) }
     private var photos = emptyList<TrashedPhoto>()
-    private val selected = LinkedHashSet<Long>()
+    private val selection = Selection(list, { photos.getOrNull(it)?.id }) { refresh() }
     private var bottom = 0
-    private val selecting get() = selected.isNotEmpty()
+    private val selecting get() = selection.active
 
     init {
         setBackgroundColor(context.getColor(R.color.background))
@@ -47,19 +47,6 @@ class TrashScreen(private val shell: AppShell) : Screen(shell.context) {
             adapter = Tiles()
             itemAnimator = null
             clipToPadding = false
-            var before = emptySet<Long>()
-            var adding = true
-            fun take(range: IntRange) {
-                selected.clear()
-                selected += before
-                range.forEach { i -> photos.getOrNull(i)?.let { if (adding) selected += it.id else selected -= it.id } }
-                refresh()
-            }
-            addOnItemTouchListener(DragSelect(this, { p ->
-                before = selected.toSet()
-                adding = photos.getOrNull(p)?.id !in before
-                take(p..p)
-            }, ::take))
             addItemDecoration(object : RecyclerView.ItemDecoration() {
                 override fun getItemOffsets(out: Rect, v: View, p: RecyclerView, s: RecyclerView.State) {
                     val col = p.getChildAdapterPosition(v) % span
@@ -81,7 +68,7 @@ class TrashScreen(private val shell: AppShell) : Screen(shell.context) {
         addView(header, LayoutParams(MATCH, WRAP))
         addView(bar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         selectAll = context.button(context.getString(R.string.select_all), primary = false) {
-            if (selected.size == photos.size) selected.clear() else photos.forEach { selected += it.id }
+            if (selection.size == photos.size) selection.clear() else selection.add(photos.map { it.id })
             refresh()
         }.apply { background = context.ripple(null); setPadding(dp(12), 0, dp(12), 0) }
         header.addAction(selectAll)
@@ -95,7 +82,8 @@ class TrashScreen(private val shell: AppShell) : Screen(shell.context) {
             val found = PhotoFiles.trashed(cr)
             post {
                 photos = found.orEmpty()
-                selected.retainAll(photos.mapTo(HashSet()) { it.id })
+                val present = photos.mapTo(HashSet()) { it.id }
+                selection.keepOnly { it in present }
                 empty.visibility = if (photos.isEmpty()) View.VISIBLE else View.GONE
                 list.adapter?.notifyDataSetChanged()
                 refresh()
@@ -106,27 +94,24 @@ class TrashScreen(private val shell: AppShell) : Screen(shell.context) {
     private fun refresh() {
         header.setSubtitle(when {
             photos.isEmpty() -> ""
-            selected.isEmpty() -> context.getString(R.string.hold_to_select)
-            else -> context.getString(R.string.selected_count, selected.size)
+            !selection.active -> context.getString(R.string.hold_to_select)
+            else -> context.getString(R.string.selected_count, selection.size)
         })
         selectAll.visibility = if (photos.isEmpty()) View.GONE else View.VISIBLE
-        selectAll.setText(if (selected.isNotEmpty() && selected.size == photos.size) R.string.select_none else R.string.select_all)
-        bar.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
+        selectAll.setText(if (selection.active && selection.size == photos.size) R.string.select_none else R.string.select_all)
+        bar.visibility = if (!selection.active) View.GONE else View.VISIBLE
         placeList()
         list.adapter?.notifyItemRangeChanged(0, photos.size, MARKS)
     }
 
-    private fun restore() = shell.restore(selected.take(MAX_AT_ONCE)) { selected.clear() }
+    private fun restore() = shell.restore(selection.ids.take(MAX_AT_ONCE)) { selection.clear() }
 
-    private fun deleteForever() = shell.deleteForever(selected.take(MAX_AT_ONCE)) { selected.clear() }
+    private fun deleteForever() = shell.deleteForever(selection.ids.take(MAX_AT_ONCE)) { selection.clear() }
 
     override fun onTrashChanged(restored: Long?) = load()
 
     override fun onBack(): Boolean {
-        if (selected.isEmpty()) return false
-        selected.clear()
-        refresh()
-        return true
+        return selection.clear()
     }
 
     private var top = 0
@@ -138,7 +123,7 @@ class TrashScreen(private val shell: AppShell) : Screen(shell.context) {
         placeList()
     }
 
-    private fun placeList() = list.setPadding(0, top + dp(HeaderOverlay.CONTENT_DP), 0, bottom + if (selected.isEmpty()) 0 else dp(72))
+    private fun placeList() = list.setPadding(0, top + dp(HeaderOverlay.CONTENT_DP), 0, bottom + if (!selection.active) 0 else dp(72))
 
     /** The tile the preview grows out of. */
     private val tiles = TileSource { id ->
@@ -176,7 +161,7 @@ class TrashScreen(private val shell: AppShell) : Screen(shell.context) {
             h.days.text = resources.getQuantityString(R.plurals.days_left, p.daysLeft, p.daysLeft)
             h.cell.contentDescription = context.getString(R.string.name_and_count, context.getString(if (h.photo.video) R.string.video_number else R.string.photo_number, position + 1), h.days.text)
             h.cell.setOnClickListener {
-                if (selecting) { if (!selected.remove(p.id)) selected += p.id; refresh() }
+                if (selecting) selection.tap(p.id)
                 else shell.openTrashed(photos.map { it.id }.toLongArray(), photos.indexOf(p), tiles)
             }
             mark(h, p.id)
@@ -188,7 +173,7 @@ class TrashScreen(private val shell: AppShell) : Screen(shell.context) {
 
         /** Circles to tick appear on every photo while selecting. */
         private fun mark(h: Holder, id: Long) {
-            val on = id in selected
+            val on = id in selection.ids
             h.photo.scaleX = if (on) 0.86f else 1f
             h.photo.scaleY = h.photo.scaleX
             h.check.visibility = if (selecting) View.VISIBLE else View.GONE

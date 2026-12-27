@@ -19,7 +19,7 @@ import dev.sabahat.photos.ui.settings.SettingsScreen
 import java.time.format.DateTimeFormatter
 
 /**
- * Collections tab: memories first, then places, kinds of photos, albums and the trash. A section without photos is
+ * Collections tab: this day in earlier years as a slideshow behind the heading, then memories, places, kinds of photos, albums and the trash. A section without photos is
  * left out. Everything but the places (sample data until M3.2) is real.
  */
 class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
@@ -27,6 +27,11 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     private val body = context.column {}
     private val scroll = ScrollView(context).apply { clipToPadding = false; addView(body, LayoutParams(MATCH, WRAP)) }
     private var data: Collections? = null
+    private var top = 0
+    private var bottom = 0
+    private val hero = OnThisDay(context, shell.loader, { shell.onTop(this) && hasWindowFocus() && overHero() }, ::openDay)
+    private var heroShown = false
+    override val darkTop get() = header.onPhotos
     private var shownFavourites = -1
 
     init {
@@ -34,7 +39,38 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
         addView(scroll, LayoutParams(MATCH, MATCH))
         addView(header, LayoutParams(MATCH, WRAP))
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> colourHeader() }
         load()
+    }
+
+    /** Is the slideshow still behind the heading? */
+    private fun overHero() = heroShown && scroll.scrollY < heroHeight() - top - dp(HeaderOverlay.CONTENT_DP)
+
+    private fun heroHeight() = minOf(resources.displayMetrics.widthPixels * 9 / 10, resources.displayMetrics.heightPixels / 2) + top
+
+    /** White over the photo, the page's own colours once it has scrolled away. */
+    private fun colourHeader() {
+        if (header.onPhotos == overHero()) return
+        header.onPhotos = overHero()
+        shell.updateStatusBar()
+    }
+
+    private fun openDay(s: OnThisDay.Slide) {
+        val m = data?.today?.getOrNull(s.set) ?: return
+        shell.push(PhotoListScreen(shell, s.title, s.sub, m.ids))
+    }
+
+    /** Up to [SLIDES] photos, spread evenly over each year. */
+    private fun slides(d: Collections): List<OnThisDay.Slide> {
+        val each = (SLIDES / d.today.size.coerceAtLeast(1)).coerceAtLeast(2)
+        return d.today.flatMapIndexed { i, m ->
+            val ids = m.ids.filterNot(shell::isTrashed)
+            val some = if (ids.size <= each) ids else List(each) { ids[it * ids.size / each] }
+            val ago = resources.getQuantityString(R.plurals.years_ago, m.yearsAgo, m.yearsAgo)
+            val over = if (m.exact) context.getString(R.string.on_this_day) else context.getString(R.string.this_week_in, m.day.year)
+            val sub = (if (m.exact) m.day.format(DateTimeFormatter.ofPattern("d MMMM yyyy")) + " · " else "") + count(ids.size)
+            some.map { OnThisDay.Slide(it, i, over, ago, sub) }
+        }.take(SLIDES)
     }
 
     private fun load() {
@@ -53,6 +89,10 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     private fun fill() {
         val d = data ?: return
         body.removeAllViews()
+        val slides = slides(d)
+        heroShown = slides.isNotEmpty()
+        if (heroShown) { hero.show(slides); body.addView(hero, LinearLayout.LayoutParams(MATCH, heroHeight())) }
+        placeBody()
         if (d.memories.isNotEmpty()) {
             section(R.string.memories)
             body.addView(strip(d.memories.map(::memoryCard)), body.lp(MATCH, WRAP))
@@ -113,8 +153,8 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     private fun strip(cards: List<View>) = context.chipRow(cards)
 
     private fun memoryCard(m: Collections.Memory): View {
-        val title = if (m.yearsAgo > 0) resources.getQuantityString(R.plurals.years_ago, m.yearsAgo, m.yearsAgo) else m.day.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-        val sub = if (m.yearsAgo > 0) m.day.format(DateTimeFormatter.ofPattern("d MMMM yyyy")) else count(m.ids.size)
+        val title = m.day.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+        val sub = count(m.ids.size)
         return tile(title, sub, m.cover, 200, 260, large = true) { shell.push(PhotoListScreen(shell, title, sub, m.ids)) }
     }
 
@@ -143,12 +183,21 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
     override fun contentBottom() = scroll.contentBottom()
 
     override fun onInsets(top: Int, bottom: Int) {
+        this.top = top
+        this.bottom = bottom
         header.setTopInset(top)
-        scroll.setPadding(0, top + dp(HeaderOverlay.CONTENT_DP), 0, bottom + dp(8))
+        if (heroShown) hero.layoutParams = hero.layoutParams.apply { height = heroHeight() }
+        placeBody()
+    }
+
+    private fun placeBody() {
+        scroll.setPadding(0, if (heroShown) 0 else top + dp(HeaderOverlay.CONTENT_DP), 0, bottom + dp(8))
+        colourHeader()
     }
 
     private companion object {
         const val FEW_ALBUMS = 6
+        const val SLIDES = 20
         const val PLACE_DP = 128
     }
 }

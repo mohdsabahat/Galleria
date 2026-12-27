@@ -39,7 +39,13 @@ class SquareImageView(context: Context) : ImageView(context) {
     }
 
     override fun onDraw(c: Canvas) {
-        super.onDraw(c)
+        if (mark == 2) { // drawn smaller, not scaled: the pinch and the flow own the view's scale
+            c.drawColor(context.getColor(R.color.background))
+            c.save()
+            c.scale(CHOSEN, CHOSEN, width / 2f, height / 2f)
+            super.onDraw(c)
+            c.restore()
+        } else super.onDraw(c)
         if (mark != 0) drawMark(c)
         if (!video) return
         val s = dp(20)
@@ -53,6 +59,8 @@ class SquareImageView(context: Context) : ImageView(context) {
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
         super.onMeasure(widthMeasureSpec, if (side > 0) MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY) else widthMeasureSpec)
+
+    private companion object { const val CHOSEN = 0.86f }
 
     /** Cut off by the right edge while tiles flow: the rest is drawn on the next row. */
     var wraps = false

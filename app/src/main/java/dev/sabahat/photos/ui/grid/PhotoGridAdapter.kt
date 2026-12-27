@@ -42,8 +42,6 @@ class PhotoGridAdapter(
     private fun show(h: Holder) {
         val m = mark?.invoke(h.id) ?: 0
         h.view.mark = m
-        h.view.scaleX = if (m == 2) 0.86f else 1f
-        h.view.scaleY = h.view.scaleX
         h.view.isSelected = m == 2
     }
 

@@ -69,6 +69,7 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/gallery-v${VERSION}.apk"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          bash tools/changelog.sh "$VERSION" > dist/notes.md
 
       - uses: actions/upload-artifact@v7
         with:
@@ -83,4 +84,4 @@ jobs:
           tag_name: ${{ steps.apk.outputs.tag }}
           target_commitish: ${{ github.sha }}
           files: dist/*.apk
-          generate_release_notes: true
+          body_path: dist/notes.md

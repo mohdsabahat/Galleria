@@ -10,11 +10,11 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 /** What the Collections tab shows. Everything comes from MediaStore; lists are newest first, memories oldest first. */
-class Collections(val memories: List<Memory>, val photos: LongArray, val screenshots: LongArray, val videos: LongArray, val albums: List<Album>, val all: Set<Long>) {
+class Collections(val today: List<Memory>, val memories: List<Memory>, val photos: LongArray, val screenshots: LongArray, val videos: LongArray, val albums: List<Album>, val all: Set<Long>) {
     class Album(val name: String, val ids: LongArray)
 
-    /** [yearsAgo] 0: a whole month, [day] is its first day. */
-    class Memory(val yearsAgo: Int, val day: LocalDate, val ids: LongArray) { val cover get() = ids[ids.size / 2] }
+    /** [yearsAgo] 0: a whole month, [day] is its first day. [exact]: from that very day, not the days around it. */
+    class Memory(val yearsAgo: Int, val day: LocalDate, val ids: LongArray, val exact: Boolean = false) { val cover get() = ids[ids.size / 2] }
 
     private class Row(val id: Long, val day: LocalDate, val time: Long, val bucket: Long, val name: String, val path: String)
 
@@ -27,8 +27,10 @@ class Collections(val memories: List<Memory>, val photos: LongArray, val screens
             val rows = images(cr)
             val clips = videos(cr)
             val shots = rows.filter { it.path.contains("Screenshots/", ignoreCase = true) }
+            val camera = rows.filter { it.path.startsWith("DCIM/", ignoreCase = true) && !it.path.contains("Screenshots/", ignoreCase = true) }
             Collections(
-                memories(rows.filter { it.path.startsWith("DCIM/", ignoreCase = true) && !it.path.contains("Screenshots/", ignoreCase = true) }, today),
+                onThisDay(camera, today),
+                months(camera, today),
                 rows.map { it.id }.toLongArray(),
                 shots.map { it.id }.toLongArray(),
                 clips,
@@ -68,18 +70,23 @@ class Collections(val memories: List<Memory>, val photos: LongArray, val screens
             return found.toLongArray()
         }
 
-        /** The same days in earlier years; when those are few, whole months from the past year join in. */
-        private fun memories(camera: List<Row>, today: LocalDate): List<Memory> {
-            fun memory(years: Int, day: LocalDate, rows: List<Row>) = if (rows.size < ENOUGH) null else Memory(years, day, rows.reversed().map { it.id }.toLongArray())
-            val years = (1..20).mapNotNull { y ->
+        private fun memory(years: Int, day: LocalDate, rows: List<Row>, exact: Boolean = false) = Memory(years, day, rows.reversed().map { it.id }.toLongArray(), exact)
+
+        /** This very day in earlier years, newest year first. Too few photos: the days around it instead. */
+        private fun onThisDay(camera: List<Row>, today: LocalDate): List<Memory> {
+            val byDay = camera.groupBy { it.day }
+            val exact = (1..20).mapNotNull { y -> today.minusYears(y.toLong()).let { day -> byDay[day]?.let { memory(y, day, it, exact = true) } } }
+            if (exact.sumOf { it.ids.size } >= ENOUGH) return exact
+            return (1..20).mapNotNull { y ->
                 val day = today.minusYears(y.toLong())
-                memory(y, day, camera.filter { abs(ChronoUnit.DAYS.between(day, it.day)) <= NEAR_DAYS })
+                camera.filter { abs(ChronoUnit.DAYS.between(day, it.day)) <= NEAR_DAYS }.takeIf { it.size >= ENOUGH }?.let { memory(y, day, it) }
             }
-            val months = listOf(1L, 3L, 6L, 9L).mapNotNull { back ->
-                val first = today.minusMonths(back).withDayOfMonth(1)
-                memory(0, first, camera.filter { it.day.year == first.year && it.day.month == first.month })
-            }
-            return years + months.take((5 - years.size).coerceAtLeast(0))
+        }
+
+        /** Whole months of the past year. */
+        private fun months(camera: List<Row>, today: LocalDate) = listOf(1L, 3L, 6L, 9L).mapNotNull { back ->
+            val first = today.minusMonths(back).withDayOfMonth(1)
+            camera.filter { it.day.year == first.year && it.day.month == first.month }.takeIf { it.size >= ENOUGH }?.let { memory(0, first, it) }
         }
     }
 }

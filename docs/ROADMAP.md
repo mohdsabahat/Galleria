@@ -26,9 +26,11 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☑ Collections tab, dock hairline, trash preview and selecting, bubbles by relation, privacy check, video playback (D-41 to D-46). Approved, merged
 - ☑ Videos in the library grid, clean copy, save folder, video auto-hide and zoom (D-49 to D-54). Approved, merged
 
+- ◐ Choosing photos in Library and Collections, month range, "On this day" (D-75 to D-77), 0.6.0. Approved, not merged yet
+
 ## M3 Indexing & Places
 - ☑ M3.1 Background, pausable indexer (D-62, D-63). Approved, merged
-- ⏸ M3.2 Places: offline map, place groups (deferred by the owner; a drawn map-like background for now)
+- ⏸ M3.2 Places: offline map, place groups (place **names** approved with a one-time download, D-80; the real map stays deferred)
 
 ## M4 People
 - ☑ M4.1 Face grouping + review (yes/no, remembered), move/remove faces, cover photo, D-67, D-68 (approved, 0.3.0)
@@ -39,6 +41,8 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 ## M5 Search
 - ☑ M5.1 Search UI + chips, AND matching, multi-name people (D-72, 0.5.0). Approved, merged
 - ⏸ M5.2 Text and things search (deferred, D-21)
+
+- ◐ M5.3 "not" in search (D-78), 0.6.0. Approved, not merged yet
 
 ## M6 Backup & Dev mode
 - ☐ M6.1 Encrypted versioned backup/restore (include relations)
@@ -54,7 +58,7 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - ☐ T3 Check India map borders before any public share
 
 ## Missing (handoff or approved, not built)
-- Search: Places (waits for M3.2); text and things in photos (D-21); "Selfies" and "Nature"; album names; "or" and "not"; a custom date range; "only these people"
+- Search: Places (waits for M3.2); text and things in photos (D-21); "Selfies" and "Nature"; album names; "or"; a custom date range; "only these people"
 - Places: offline map and place groups (M3.2); the current ones are sample data
 - People: F1 leftovers (family filter, relation headings, "just me + partner", family and friends albums, birthdays); false faces (D-73, D-74)
 - Backup and restore (M6.1); developer mode for the face model (M6.2)
@@ -69,4 +73,16 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - Share with faces blurred
 - Galleria as the picker when another app asks for a photo, with search inside it
 - Access for AI agents and other apps: (a) Android intent or content provider "search", callable by automation apps; (b) Android AppFunctions (Android 16+), callable only by agents holding a restricted system permission; (c) an MCP server in Developer mode, off by default, read-only, with a token, reached from the PC by `adb forward`. Photos and names are private: nothing listens unless turned on
+
+Privacy and faces (researched 2026-12-27, in the order recommended):
+- Hand-over mode: pick photos, hand over the phone; only those can be swiped
+- Blur everyone except the people you choose, on a shared copy (needs the better face finder, D-79)
+- Lift a person out of a photo: touch, cut out, share or save (D-81)
+- Peek mode against looks from the side: blurred until touched; optional front-camera warning (D-82)
+- Check before sharing: "also shows Sam and 2 unnamed people"
+- Hide a person from memories, the slideshow and People
+- App lock by fingerprint, and a blank preview in recent apps
+- "What's new" after an update, from the changelog (D-83)
+
+Other:
 - Fewer false faces: look again at each weak find, cut out and enlarged, and drop it if the detector no longer sees a face (untested; measure with tools/faces first)

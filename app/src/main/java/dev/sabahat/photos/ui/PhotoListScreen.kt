@@ -6,15 +6,20 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.FaceRef
+import dev.sabahat.photos.ui.dock.DockView
 import dev.sabahat.photos.ui.grid.HeaderOverlay
 import dev.sabahat.photos.ui.grid.PhotoGridAdapter
 import dev.sabahat.photos.ui.settings.SettingsScreen
 
-/** Pushed grid of some photos: a person, a place. [chips] is an optional row under the header. */
+/** Pushed grid of some photos: an album, a person, a place. Hold to select. [chips] is an optional row under the header. */
 open class PhotoListScreen(protected val shell: AppShell, title: String, subtitle: String, ids: LongArray) : Screen(shell.context) {
     protected val header = HeaderOverlay(context, title, onPhotos = false, onBack = { shell.pop() }).apply { setSubtitle(subtitle) }
     protected val rv = photoGrid(shell)
     protected var shown = ids
+        private set
+    protected val selection = Selection(rv, { (rv.adapter as PhotoGridAdapter).idAt(it) }) { onSelection() }
+    private val bar by lazy { SelectionBar(shell, header, selection) { shown }.also { addView(it, it.params(insetBottom)) } }
+    protected var insetBottom = 0
         private set
     protected var chips: View? = null
         set(value) { field = value; value?.let { addView(it, LayoutParams(MATCH, WRAP)) } }
@@ -34,25 +39,41 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
     }
 
-    protected fun show(ids: LongArray) { shown = ids; rv.showPhotos(shell, ids, ::tap, tileFace, outline) }
+    protected fun show(ids: LongArray) {
+        shown = ids
+        rv.showPhotos(shell, ids, selection::tap, tileFace, outline)
+        if (selection.active) selection.mark(rv)
+    }
 
-    /** True when the tap was used here, so the photo does not open. */
-    protected open fun tap(id: Long) = false
+    /** The choice changed: tiles, actions and room for them. */
+    protected open fun onSelection() {
+        selection.mark(rv)
+        bar.update()
+        makeRoom(DockView.HEIGHT_DP + 16)
+    }
+
+    /** Space at the end of the grid for [barDp] of controls, only while choosing. */
+    protected fun makeRoom(barDp: Int) = rv.setPadding(0, rv.paddingTop, 0, insetBottom + if (selection.active) dp(barDp) else 0)
+
+    override fun onBack() = selection.clear()
 
     override fun onTrashChanged(restored: Long?) {
         val place = rv.layoutManager?.onSaveInstanceState()
+        selection.keepOnly { !shell.isTrashed(it) }
         show(shown)
         rv.layoutManager?.onRestoreInstanceState(place)
     }
 
     override fun onInsets(top: Int, bottom: Int) {
+        insetBottom = bottom
+        if (selection.active) onSelection()
         header.setTopInset(top, if (chips != null) dp(64) else 0) // one gradient behind heading and chips
         val headerBottom = top + dp(HeaderOverlay.CONTENT_DP)
         chips?.let {
             (it.layoutParams as LayoutParams).topMargin = headerBottom
             it.requestLayout()
         }
-        rv.setPadding(0, headerBottom + if (chips != null) dp(52) else 0, 0, bottom)
+        rv.setPadding(0, headerBottom + if (chips != null) dp(52) else 0, 0, maxOf(bottom, if (selection.active) rv.paddingBottom else 0))
         rv.scrollToPosition(0)
     }
 }

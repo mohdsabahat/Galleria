@@ -20,7 +20,11 @@ import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.ui.AppShell
 import dev.sabahat.photos.ui.PinchDetector
 import dev.sabahat.photos.ui.Screen
+import dev.sabahat.photos.ui.Selection
+import dev.sabahat.photos.ui.SelectionBar
 import dev.sabahat.photos.ui.contentBottom
+import dev.sabahat.photos.ui.dock.DockView
+import dev.sabahat.photos.ui.dp
 import dev.sabahat.photos.ui.settings.SettingsScreen
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -48,7 +52,7 @@ import kotlin.math.roundToInt
  * [stress] logs scroll metrics (tag GridSpike) for tools/bench-scroll.sh. [pinchDemo] plays a scripted pinch.
  */
 class GalleryView(
-    shell: AppShell,
+    private val shell: AppShell,
     spanOverride: Int?,
     private val stress: Boolean,
     pinchDemo: Boolean,
@@ -68,7 +72,7 @@ class GalleryView(
     private val gap = (1.5f * d).roundToInt()
 
     private val adapter: PhotoGridAdapter =
-        PhotoGridAdapter(photos.ids, loader, context.getColor(R.color.surface)) { shell.openViewer(photos.ids, it, adapter.tiles(rv)) }
+        PhotoGridAdapter(photos.ids, loader, context.getColor(R.color.surface)) { if (!selection.tap(photos.ids[it])) shell.openViewer(photos.ids, it, adapter.tiles(rv)) }
     private val lm = object : GridLayoutManager(context, span) {
         // While pinching, lay out two extra rows on each side: gliding tiles come in from there.
         override fun calculateExtraLayoutSpace(state: RecyclerView.State, extra: IntArray) {
@@ -93,9 +97,15 @@ class GalleryView(
     private var shifting = false                 // laying out for a shift: tiles glide in from off screen
     private val header = HeaderOverlay(context, context.getString(R.string.heading_library), onPhotos = true)
     private val fast = FastScroller(context)
+    private val selection = Selection(rv, { adapter.idAt(it) }) { onSelection() }
+    private val bar = SelectionBar(shell, header, selection) { photos.ids }
 
     private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
     private val monthNames = SparseArray<String>()
+    private val shortMonth = DateTimeFormatter.ofPattern("MMM")
+    private val shortMonthYear = DateTimeFormatter.ofPattern("MMM yyyy")
+    private var shownFrom = -1                   // months in the header now
+    private var shownTo = -1
 
     private var scrollFrames = 0
     private var scrollTiles = 0
@@ -188,6 +198,8 @@ class GalleryView(
         fast.labelForFraction = { f -> monthLabel(((f * (adapter.itemCount - 1)).roundToInt() - adapter.pad)) }
         addView(fast, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
+        addView(bar, bar.params(0))
+
         rv.post {
             rv.scrollToPosition(adapter.itemCount - 1)
             updateMonth()
@@ -197,8 +209,17 @@ class GalleryView(
 
     override fun contentBottom() = rv.contentBottom()
 
+    private fun onSelection() {
+        shell.choosing = selection.active
+        selection.mark(rv)
+        bar.update()
+    }
+
+    override fun onBack() = selection.clear()
+
     override fun onInsets(top: Int, bottom: Int) {
         header.setTopInset(top)
+        bar.layoutParams = bar.params(bottom - dp(DockView.HEIGHT_DP + 16)) // [bottom] covers the dock too
         val atEnd = !rv.canScrollVertically(1)
         if (rv.paddingBottom != bottom) {
             rv.setPadding(0, 0, 0, bottom)
@@ -446,6 +467,7 @@ class GalleryView(
         shifting = animate
         layoutNow()
         shifting = false
+        if (selection.active) next.ids.toHashSet().let { now -> selection.keepOnly { it in now } }
         updateMonth()
         if (animate) startShift(old, oldPad, before.first())
     }
@@ -487,7 +509,17 @@ class GalleryView(
 
     private fun updateMonth() {
         val first = lm.findFirstVisibleItemPosition()
-        if (first >= 0) header.setSubtitle(monthLabel(first - adapter.pad))
+        val last = lm.findLastVisibleItemPosition()
+        if (first < 0 || photos.size == 0) return
+        val from = photos.months[(first - adapter.pad).coerceIn(0, photos.size - 1)]
+        val to = photos.months[(last - adapter.pad).coerceIn(0, photos.size - 1)]
+        if (from == shownFrom && to == shownTo) return // called on every frame of a scroll
+        shownFrom = from; shownTo = to
+        header.setSubtitle(if (from == to) monthLabel(first - adapter.pad) else {
+            val a = LocalDate.of(from / 12, from % 12 + 1, 1)
+            val b = LocalDate.of(to / 12, to % 12 + 1, 1)
+            context.getString(R.string.month_range, a.format(if (a.year == b.year) shortMonth else shortMonthYear), b.format(shortMonthYear))
+        })
     }
 
     // ---------------------------------------------------------------- test: scripted pinch (adb ... --ez pinchdemo true)

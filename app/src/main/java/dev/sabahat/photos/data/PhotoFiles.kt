@@ -21,12 +21,22 @@ class Favourites(context: Context) {
     private val prefs = context.getSharedPreferences("favourites", Context.MODE_PRIVATE)
     operator fun contains(id: Long) = prefs.contains(id.toString())
     fun newestFirst() = prefs.all.keys.map { it.toLong() }.sortedDescending()
-    fun set(id: Long, on: Boolean) = prefs.edit().apply { if (on) putBoolean(id.toString(), true) else remove(id.toString()) }.apply()
+    fun set(id: Long, on: Boolean) = set(listOf(id), on)
+    fun set(ids: Collection<Long>, on: Boolean) = prefs.edit().apply { ids.forEach { if (on) putBoolean(it.toString(), true) else remove(it.toString()) } }.apply()
 }
 
 class TrashedPhoto(val id: Long, val expires: Long, val daysLeft: Int)
 
 object PhotoFiles {
+    /** The size in bytes of every photo and video. Blocking. */
+    fun sizes(cr: ContentResolver): Map<Long, Long> {
+        val found = HashMap<Long, Long>(16384)
+        for (from in listOf(Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)) try {
+            cr.query(from, arrayOf(Media._ID, Media.SIZE), null, null, null)?.use { while (it.moveToNext()) found[it.getLong(0)] = it.getLong(1) }
+        } catch (_: Exception) {}
+        return found
+    }
+
     /** What is in Android's trash, last deleted first. Null when it could not be read. Blocking. */
     @RequiresApi(30)
     fun trashed(cr: ContentResolver): List<TrashedPhoto>? {

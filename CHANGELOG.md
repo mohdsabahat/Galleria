@@ -1,0 +1,34 @@
+# What's new
+
+One section per version, newest first, written for the people who use the app. The section of a version becomes the text of its GitHub release, so keep the `## x.y.z (date)` headings and plain `-` lists.
+
+## 0.6.0 (2026-12-27)
+- Select many photos at once in Library and Collections: hold one, glide over more, then share, favourite or delete them
+- Share several photos without their location, or select a whole day with one tap
+- "On this day": photos from earlier years fade softly at the top of Collections
+- Leave people out of a search: "Mum and Dad and not Sam"
+- The Library heading is easier to read and shows a range such as "Nov – Dec 2026"
+
+## 0.5.0 (2026-12-27)
+- Search by people, relations, dates and types, all combined
+- Photo details show who is in the photo
+- Fewer false faces in People
+- All photos in one list in Collections
+
+## 0.4.0 (2026-12-27)
+- On a person's page: delete photos, and show just the faces
+- Photos with several people point out the person you came from
+- Check for updates in Settings > About
+
+## 0.3.0 (2026-12-27)
+- Photos are grouped by person; you confirm the uncertain ones with yes or no
+- Give people names and relations, choose their cover photo, and move faces that are in the wrong place
+
+## 0.2.0 (2026-12-27)
+- Places looks like a map (sample places for now)
+
+## 0.1.0 (2026-12-27)
+- Fast photo and video grid with pinch zoom, newest at the bottom
+- Viewer with zoom, share, favourites, trash with undo, and exact copies
+- Privacy check, and copies without hidden details
+- Collections with memories, albums and types

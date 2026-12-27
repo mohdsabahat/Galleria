@@ -165,6 +165,23 @@
     <string name="trash_about">Deleted photos stay here for 30 days, then Android removes them.</string>
     <string name="hold_to_select">Hold a photo to select</string>
     <string name="selected_count">%1$d selected</string>
+    <string name="stop_choosing">Stop selecting</string>
+    <string name="more">More</string>
+    <string name="unfavourite">Unfavourite</string>
+    <string name="month_range">%1$s – %2$s</string>
+    <string name="share_limit">Share up to %1$d at a time</string>
+    <string name="delete_limit">Android deletes up to %1$d at a time</string>
+    <string name="share_private">Share without location</string>
+    <string name="share_private_about">Copies with no place, time or device in them</string>
+    <string name="select_days">Select the whole day</string>
+    <string name="select_days_about">Everything here from the same days</string>
+    <string name="making_copies">Making clean copies…</string>
+    <string name="on_this_day">On this day</string>
+    <string name="this_week_in">This week in %1$d</string>
+    <string name="hero_description">%1$s, %2$s, %3$s</string>
+    <string name="leave_out">Leave out</string>
+    <string name="leave_out_name">Leave out %1$s</string>
+    <string name="missed_faces">Photos where a face was missed can still show up.</string>
     <string name="select_all">Select all</string>
     <string name="select_none">Select none</string>
     <string name="restore_photos">Restore</string>
@@ -247,6 +264,18 @@
     <plurals name="video_count">
         <item quantity="one">%d video</item>
         <item quantity="other">%d videos</item>
+    </plurals>
+    <plurals name="favourites_added">
+        <item quantity="one">Added %d to favourites</item>
+        <item quantity="other">Added %d to favourites</item>
+    </plurals>
+    <plurals name="favourites_removed">
+        <item quantity="one">Removed %d from favourites</item>
+        <item quantity="other">Removed %d from favourites</item>
+    </plurals>
+    <plurals name="copies_left_out">
+        <item quantity="one">%d could not be cleaned and was left out</item>
+        <item quantity="other">%d could not be cleaned and were left out</item>
     </plurals>
     <plurals name="years_ago">
         <item quantity="one">%d year ago</item>

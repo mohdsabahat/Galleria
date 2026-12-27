@@ -20,7 +20,9 @@
 Themed icon, copies of a video, the look of the copies list in the light theme, Developer mode > Load file.
 
 ## Next step
-0.5.0 is merged and on the phone: search (D-72), the Collections "Photos" row, join score 0.6 (D-74), people in photo details. Next is the owner's choice: the F1 leftovers, M6.1 backup, or M3.2 places. See "Missing" and "Ideas" in ROADMAP.md.
+**0.6.0 is approved and on the phone, not merged to main yet** (owner's wish): branch `feature/select-and-on-this-day` (D-75 to D-78, changelog D-83). The next work starts from it on `feature/0.7.0`.
+Not checked: deleting and favouriting several, a pinch while choosing, the content of several clean copies, screen reader, large text, a day with only "This week in".
+Proposed order: large videos by size, backup (M6.1), then the YuNet face finder (D-79), place names (D-80).
 Not checked: tapping a face in photo details, the search filter sheets, recent-search removal, light theme, large text.
 Phone data backed up 2026-12-27 to `%USERPROFILE%\Galleria-backups\` (outside the repo; take `index.db` with its `-wal`, D-69).
 

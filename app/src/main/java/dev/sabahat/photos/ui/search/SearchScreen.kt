@@ -192,6 +192,8 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
             addView(context.label(text, 16), lp(0, WRAP, 1f))
             asButton()
             setOnClickListener { shell.pop(); add(text) }
+            if (face != null) addView(context.button(context.getString(R.string.leave_out), primary = false) { shell.pop(); add("${Search.NOT_LABEL} $text") }
+                .apply { contentDescription = context.getString(R.string.leave_out_name, text) }, lp(WRAP, WRAP, start = 8))
         }, lp(MATCH, WRAP))
         when (filter) {
             Filter.PEOPLE -> {
@@ -230,13 +232,15 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         val ids = search.find(terms, index.photos).filterNot(shell::isTrashed).toLongArray()
         understood.removeAllViews()
         understood.addView(context.chipRow(terms.map { t ->
-            context.chip(t.label, selected = true, iconRes = icon(t.kind), trailing = R.drawable.ic_close) {
+            context.chip(t.label, selected = !t.excluded, iconRes = icon(t.kind), trailing = R.drawable.ic_close) {
                 search(terms.filter { it !== t }.joinToString(" and ") { it.label })
             }.apply<TextView> { contentDescription = context.getString(R.string.item_remove, t.label) }
         }), understood.lp(MATCH, WRAP, top = 4))
         understood.addView(context.secondary(
             if (ids.isEmpty()) context.getString(R.string.no_matches) else resources.getQuantityString(R.plurals.matches, ids.size, ids.size),
         ), understood.lp(WRAP, WRAP, start = 16, bottom = 8))
+        // A photo is left out by the faces found in it, and some faces are not found.
+        if (terms.any { it.excluded && it.kind == Search.Kind.PERSON }) understood.addView(context.secondary(context.getString(R.string.missed_faces)), understood.lp(WRAP, WRAP, start = 16, end = 16, bottom = 8))
         if (shownIds?.contentEquals(ids) != true) {
             shownIds = ids
             results.showPhotos(shell, ids, tap = { remember(); false })
