@@ -5,4 +5,185 @@
     <string name="settings">Settings</string>
     <string name="permission_needed">Photo access is needed to show your library. Allow it in the system settings.</string>
     <string name="no_photos">No photos found.</string>
+    <string name="sample_data">Sample data</string>
+    <string name="name_and_count">%1$s, %2$s</string>
+    <string name="sample_data_after">%1$s · sample data</string>
+    <string name="not_built">Design only, not built yet</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="photo_in_month">Photo, %1$s</string>
+    <string name="photo_number">Photo %1$d</string>
+    <string name="people">People</string>
+    <string name="places">Places</string>
+    <string name="search">Search</string>
+    <string name="show_as_grid">Show as grid</string>
+    <string name="same_person_question">Are these the same person?</string>
+    <string name="group_by_face">Group photos by face</string>
+    <string name="group_by_face_about">Finds the people in your photos so you can name them and search for them. Everything stays on this phone.</string>
+    <string name="turn_on">Turn on</string>
+    <string name="needs_download">Needs a one-time 2.5 MB download</string>
+    <string name="show_as_bubbles">Show as bubbles</string>
+    <string name="name_and_relation">Name and relation</string>
+    <string name="filter_chip">"%1$s  %2$d"</string>
+    <string name="question_progress">Question %1$d of %2$d · sample data</string>
+    <string name="name">Name</string>
+    <string name="several_names">Several names? Separate them with commas.</string>
+    <string name="relation_to_you">Relation to you</string>
+    <string name="save">Save</string>
+    <string name="same_person">Same person?</string>
+    <string name="all_done">All done</string>
+    <string name="back_to_people">Back to People</string>
+    <string name="no">No</string>
+    <string name="yes">Yes</string>
+    <string name="not_sure">Not sure</string>
+    <string name="face_to_compare">Face to compare</string>
+    <string name="map_description">Map with %1$d places. The same places are listed below.</string>
+    <string name="place_groups">Place Groups</string>
+    <string name="remove_item">Remove %1$s</string>
+    <string name="item_remove">%1$s, remove</string>
+    <string name="dates">Dates</string>
+    <string name="types">Types</string>
+    <string name="search_hint">Search people, places, dates</string>
+    <string name="clear">Clear</string>
+    <string name="recent_searches">Recent searches</string>
+    <string name="clear_all">Clear all</string>
+    <string name="suggestions">Suggestions</string>
+    <string name="details">Details</string>
+    <string name="delete">Delete</string>
+    <string name="photo_of">Photo %1$d of %2$d</string>
+    <string name="date_and_time">%1$s, %2$s</string>
+    <string name="size_and_pixels">%1$s · %2$s</string>
+    <string name="exact_copies">Exact copies</string>
+    <string name="keep">Keep</string>
+    <string name="copy_in">Copy in %1$s</string>
+    <string name="favourite">Favourite</string>
+    <string name="share">Share</string>
+    <string name="edit_in">Edit in</string>
+    <string name="open_with">Open with</string>
+    <string name="date">Date</string>
+    <string name="file">File</string>
+    <string name="size">Size</string>
+    <string name="folder">Folder</string>
+    <string name="place">Place</string>
+    <string name="comes_with_places">Comes with Places</string>
+    <string name="comes_with_people">Comes with People</string>
+    <string name="tap_to_view">Tap to view</string>
+    <string name="keep_one">Keep one, delete the rest</string>
+    <string name="trash_note">Deleted copies go to Android\'s trash. Android asks you to confirm first.</string>
+    <string name="wallpaper">Wallpaper</string>
+    <string name="print">Print</string>
+    <string name="remove_location">Remove location</string>
+    <string name="pin_an_app">Pin an app</string>
+    <string name="version">Version %1$s</string>
+    <string name="download_item">Download %1$s</string>
+    <string name="model_line">%1$s · %2$s · not downloaded</string>
+    <string name="not_downloaded">Not downloaded</string>
+    <string name="not_set">Not set</string>
+    <string name="download">Download</string>
+    <string name="backup">Backup</string>
+    <string name="storage">Storage</string>
+    <string name="developer_mode">Developer mode</string>
+    <string name="about">About</string>
+    <string name="not_measured">Not measured yet</string>
+    <string name="appearance">Appearance</string>
+    <string name="face_grouping">Face grouping</string>
+    <string name="stays_on_phone">Stays on this phone</string>
+    <string name="never_backed_up">Never backed up</string>
+    <string name="storage_about">Caches, models and exact copies</string>
+    <string name="developer_about">Models, matching and dock style</string>
+    <string name="about_about">Version and licences</string>
+    <string name="backup_about">One encrypted file, saved where you choose: this phone or Drive.</string>
+    <string name="back_up_now">Back up now</string>
+    <string name="restore">Restore from a file</string>
+    <string name="backup_what">What is in it</string>
+    <string name="backup_no_photos">Your photos are not included.</string>
+    <string name="photo_index">Photo index</string>
+    <string name="faces">Faces</string>
+    <string name="face_model">Face model</string>
+    <string name="thumbnail_cache">Thumbnail cache</string>
+    <string name="clear_cache">Clear cache</string>
+    <string name="exact_copies_about">Find identical files and keep one</string>
+    <string name="models">Models</string>
+    <string name="face_matching">Face matching</string>
+    <string name="join_from">Join without asking from</string>
+    <string name="ask_from">Ask yes or no from</string>
+    <string name="faces_indexed">Faces indexed</string>
+    <string name="dock_style">Dock style</string>
+    <string name="status">Status</string>
+    <string name="address">Address</string>
+    <string name="load_time">Load time</string>
+    <string name="time_per_face">Time per face</string>
+    <string name="load_file">Load file</string>
+    <string name="new_model_note">A new matching model means scanning every face again.</string>
+    <string name="works_offline">Works offline. Photos, faces and places never leave this phone.</string>
+    <string name="made_with">Made with</string>
+    <string name="non_commercial">Non-commercial</string>
+    <string name="finds_faces">Finds faces</string>
+    <string name="matches_faces">Matches faces</string>
+    <plurals name="photo_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="quick_questions">
+        <item quantity="one">%d quick question</item>
+        <item quantity="other">%d quick questions</item>
+    </plurals>
+    <plurals name="matches">
+        <item quantity="one">%d photo matches all of these · sample data</item>
+        <item quantity="other">%d photos match all of these · sample data</item>
+    </plurals>
+    <plurals name="copies_sample">
+        <item quantity="one">%d copy · sample</item>
+        <item quantity="other">%d copies · sample</item>
+    </plurals>
+    <string-array name="relations">
+        <item>Me</item>
+        <item>Partner</item>
+        <item>Child</item>
+        <item>Father</item>
+        <item>Mother</item>
+        <item>Sister</item>
+        <item>Brother</item>
+        <item>Cousin</item>
+        <item>Relative</item>
+        <item>Friend</item>
+        <item>Colleague</item>
+        <item>Other</item>
+    </string-array>
+    <string-array name="person_filters">
+        <item>All</item>
+        <item>Solo</item>
+        <item>+1</item>
+        <item>+2</item>
+        <item>Group</item>
+    </string-array>
+    <string-array name="date_ranges">
+        <item>Today</item>
+        <item>This week</item>
+        <item>This month</item>
+        <item>This year</item>
+        <item>Last year</item>
+    </string-array>
+    <string-array name="photo_types">
+        <item>Screenshots</item>
+        <item>Selfies</item>
+        <item>Videos</item>
+        <item>Nature</item>
+        <item>Favourites</item>
+    </string-array>
+    <string-array name="themes">
+        <item>System</item>
+        <item>Light</item>
+        <item>Dark</item>
+    </string-array>
+    <string-array name="dock_styles">
+        <item>"A  Solid capsule"</item>
+        <item>"B  Filled icon"</item>
+    </string-array>
+    <string-array name="backup_contents">
+        <item>People, names and relations</item>
+        <item>Face data and your yes/no answers</item>
+        <item>Favourites and renamed places</item>
+        <item>Settings and pinned apps</item>
+    </string-array>
 </resources>

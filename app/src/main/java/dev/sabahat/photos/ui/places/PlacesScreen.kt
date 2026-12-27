@@ -21,7 +21,7 @@ import kotlin.math.hypot
 
 /** Places tab: map on the top third, a floating card for the selected place, all place groups below. */
 class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
-    private val header = HeaderOverlay(context, "Places", onPhotos = false).apply { setSubtitle("Sample data") }
+    private val header = HeaderOverlay(context, context.getString(R.string.places), onPhotos = false).apply { setSubtitle(context.getString(R.string.sample_data)) }
     private val places = shell.samples.places
     private val map = MapView(context, places) { select(it) }
     private val cardPhoto = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipRound(10) }
@@ -63,11 +63,11 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
         map.selected = p
         shell.loader.into(cardPhoto, p.ids.last(), dp(48))
         cardName.text = p.name
-        cardCount.text = "${p.count} photos"
-        card.contentDescription = "${p.name}, ${p.count} photos"
+        cardCount.text = resources.getQuantityString(R.plurals.photo_count, p.count, p.count)
+        card.contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
     }
 
-    private fun open(p: Place) = shell.push(PhotoListScreen(shell, p.name, "${p.count} photos · sample data", p.ids))
+    private fun open(p: Place) = shell.push(PhotoListScreen(shell, p.name, context.getString(R.string.sample_data_after, resources.getQuantityString(R.plurals.photo_count, p.count, p.count)), p.ids))
 
     override fun onInsets(top: Int, bottom: Int) {
         header.setTopInset(top)
@@ -88,7 +88,7 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
         override fun getItemViewType(p: Int) = if (p == 0) 0 else 1
 
         override fun onCreateViewHolder(parent: ViewGroup, type: Int): Holder {
-            if (type == 0) return Holder(context.sectionTitle("Place Groups").apply { setPadding(dp(4), dp(16), dp(4), dp(10)) }, null, null, null)
+            if (type == 0) return Holder(context.sectionTitle(context.getString(R.string.place_groups)).apply { setPadding(dp(4), dp(16), dp(4), dp(10)) }, null, null, null)
             val photo = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(context.getColor(R.color.surface)) }
             val name = context.label("", 13, -1, bold = true).singleLine()
             val count = context.label("", 11, 0xE6FFFFFF.toInt()).singleLine()
@@ -115,8 +115,8 @@ class PlacesScreen(private val shell: AppShell) : Screen(shell.context) {
             val p = places[position - 1]
             shell.loader.into(h.photo!!, p.ids.last(), dp(120))
             h.name!!.text = p.name
-            h.count!!.text = "${p.count} photos"
-            h.itemView.contentDescription = "${p.name}, ${p.count} photos"
+            h.count!!.text = resources.getQuantityString(R.plurals.photo_count, p.count, p.count)
+            h.itemView.contentDescription = context.getString(R.string.name_and_count, p.name, resources.getQuantityString(R.plurals.photo_count, p.count, p.count))
             h.itemView.setOnClickListener { select(p); open(p) }
         }
     }
@@ -136,7 +136,7 @@ class MapView(context: Context, private val places: List<Place>, private val onP
 
     init {
         setBackgroundColor(context.getColor(R.color.surface))
-        contentDescription = "Map with ${places.size} places. The same places are listed below."
+        contentDescription = context.getString(R.string.map_description, places.size)
     }
 
     // Fit all places in the area between header and card, with the same scale both ways.

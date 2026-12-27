@@ -68,9 +68,9 @@ class DockView(context: Context, private val onTab: (Int) -> Unit) : LinearLayou
             elevation = dp(6).toFloat()
             setPadding(dp(5), dp(5), dp(5), dp(5))
         }
-        addTab("Library", R.drawable.ic_library, R.drawable.ic_library_filled)
-        addTab("People", R.drawable.ic_people, R.drawable.ic_people_filled)
-        addTab("Places", R.drawable.ic_places, R.drawable.ic_places_filled)
+        addTab(context.getString(R.string.heading_library), R.drawable.ic_library, R.drawable.ic_library_filled)
+        addTab(context.getString(R.string.people), R.drawable.ic_people, R.drawable.ic_people_filled)
+        addTab(context.getString(R.string.places), R.drawable.ic_places, R.drawable.ic_places_filled)
         addView(bar, LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
 
         val icon = context.icon(R.drawable.ic_search)
@@ -80,7 +80,7 @@ class DockView(context: Context, private val onTab: (Int) -> Unit) : LinearLayou
             addView(View(context).apply { background = searchFill }, FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
             addView(icon, FrameLayout.LayoutParams(-1, -1))
             foreground = context.ripple(null, HEIGHT_DP / 2)
-            contentDescription = "Search"
+            contentDescription = context.getString(R.string.search)
             asButton()
             setOnClickListener { onTab(3) }
         }

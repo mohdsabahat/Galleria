@@ -12,7 +12,7 @@ class Sheet(private val shell: AppShell, title: String, fill: LinearLayout.(Shee
     override val darkTop = true
     private val scrim = View(context).apply {
         setBackgroundColor(0x99000000.toInt()); alpha = 0f
-        contentDescription = "Close"
+        contentDescription = context.getString(R.string.close)
         setOnClickListener { shell.pop() }
     }
     private val panel = context.column {
@@ -22,6 +22,8 @@ class Sheet(private val shell: AppShell, title: String, fill: LinearLayout.(Shee
         fill(this@Sheet)
     }
     private val scroll = ScrollView(context).apply { clipToPadding = false; addView(panel, LayoutParams(MATCH, WRAP)) }
+
+    override fun animateIn() = true // starts itself below
 
     init {
         addView(scrim, LayoutParams(MATCH, MATCH))
@@ -39,8 +41,9 @@ class Sheet(private val shell: AppShell, title: String, fill: LinearLayout.(Shee
         scroll.requestLayout()
     }
 
-    fun animateOut(done: () -> Unit) {
+    override fun animateOut(done: () -> Unit): Boolean {
         scrim.animate().alpha(0f).setDuration(160).start()
         scroll.animate().translationY(scroll.height.toFloat()).setDuration(180).withEndAction(done).start()
+        return true
     }
 }

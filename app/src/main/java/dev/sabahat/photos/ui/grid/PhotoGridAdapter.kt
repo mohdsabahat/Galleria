@@ -1,17 +1,19 @@
 package dev.sabahat.photos.ui.grid
 
+import dev.sabahat.photos.R
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.data.ThumbnailLoader
 import dev.sabahat.photos.ui.ripple
+import dev.sabahat.photos.ui.viewer.TileSource
 
 /**
  * [pad] invisible cells sit at the very top so the grid is bottom-anchored:
  * the newest row is always full and any short row is at the very top.
  */
 class PhotoGridAdapter(
-    private val ids: LongArray,
+    private var ids: LongArray,
     private val loader: ThumbnailLoader,
     private val placeholder: Int,
     private val onOpen: (index: Int) -> Unit = {},
@@ -24,7 +26,12 @@ class PhotoGridAdapter(
     var tileHeight = 0
 
     /** What a screen reader says for a photo. */
-    var describe: (index: Int) -> String = { "Photo ${it + 1}" }
+    var describe: ((index: Int) -> String)? = null
+
+    /** The attached tile of a photo, if there is one. By photo, not position: the list may have changed. */
+    fun tiles(rv: RecyclerView) = TileSource { id ->
+        (0 until rv.childCount).map { rv.getChildAt(it) }.firstOrNull { (rv.getChildViewHolder(it) as Holder).id == id }
+    }
 
     class Holder(val view: SquareImageView) : RecyclerView.ViewHolder(view) {
         var task: ThumbnailLoader.Task? = null
@@ -35,6 +42,12 @@ class PhotoGridAdapter(
     fun setSpan(span: Int) {
         pad = padFor(ids.size, span)
         notifyDataSetChanged()
+    }
+
+    /** Show another list; lay out again afterwards. */
+    fun submit(newIds: LongArray, span: Int) {
+        ids = newIds
+        setSpan(span)
     }
 
     override fun getItemCount() = pad + ids.size
@@ -64,7 +77,7 @@ class PhotoGridAdapter(
             return
         }
         v.visibility = View.VISIBLE
-        v.contentDescription = describe(position - pad)
+        v.contentDescription = describe?.invoke(position - pad) ?: v.context.getString(R.string.photo_number, position - pad + 1)
         holder.id = id
         loader.binds.incrementAndGet()
         val bmp = loader.cached(id)

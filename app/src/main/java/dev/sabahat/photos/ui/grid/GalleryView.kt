@@ -15,6 +15,7 @@ import androidx.dynamicanimation.animation.SpringForce
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.sabahat.photos.R
+import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.ui.AppShell
 import dev.sabahat.photos.ui.PinchDetector
 import dev.sabahat.photos.ui.Screen
@@ -39,6 +40,9 @@ import kotlin.math.roundToInt
  * swapped for the one it already looks like, so the swap is not visible. On release a spring (damping 1.0,
  * stiffness 320) carries the finger speed and settles on a whole number of columns. A new pinch interrupts it.
  *
+ * When the library changes, the scroll position is kept (at the newest photo it stays there) and [GridShift]
+ * flows the tiles to their new places. A change waits while the user scrolls or pinches.
+ *
  * [stress] logs scroll metrics (tag GridSpike) for tools/bench-scroll.sh. [pinchDemo] plays a scripted pinch.
  */
 class GalleryView(
@@ -48,7 +52,8 @@ class GalleryView(
     pinchDemo: Boolean,
 ) : Screen(shell.context) {
     override val darkTop = true
-    private val photos = shell.photos
+    private var photos = shell.photos
+    private var pending: Photos? = null          // a change that arrived while the grid was in use
     private val loader = shell.loader
     private val d = resources.displayMetrics.density
     private val prefs = context.getSharedPreferences("grid", Context.MODE_PRIVATE)
@@ -60,11 +65,12 @@ class GalleryView(
     private var span = (spanOverride ?: prefs.getInt(PREF_SPAN, defaultSpan)).coerceIn(minSpan, maxSpan)
     private val gap = (1.5f * d).roundToInt()
 
-    private val adapter = PhotoGridAdapter(photos.ids, loader, context.getColor(R.color.surface)) { shell.openViewer(photos.ids, it) }
+    private val adapter: PhotoGridAdapter =
+        PhotoGridAdapter(photos.ids, loader, context.getColor(R.color.surface)) { shell.openViewer(photos.ids, it, adapter.tiles(rv)) }
     private val lm = object : GridLayoutManager(context, span) {
         // While pinching, lay out two extra rows on each side: gliding tiles come in from there.
         override fun calculateExtraLayoutSpace(state: RecyclerView.State, extra: IntArray) {
-            val px = if (morphing) 2 * pitch(spanCount) else 0
+            val px = if (morphing || shifting) 2 * pitch(spanCount) else 0
             extra[0] = px; extra[1] = px
         }
     }
@@ -81,6 +87,8 @@ class GalleryView(
             return more
         }
     }
+    private val shift = GridShift(rv)
+    private var shifting = false                 // laying out for a shift: tiles glide in from off screen
     private val header = HeaderOverlay(context, context.getString(R.string.heading_library), onPhotos = true)
     private val fast = FastScroller(context)
 
@@ -133,7 +141,9 @@ class GalleryView(
         }
 
         override fun onScrollStateChanged(rv: RecyclerView, state: Int) {
-            if (!stress || state != RecyclerView.SCROLL_STATE_IDLE) return
+            if (state != RecyclerView.SCROLL_STATE_IDLE) return
+            rv.post(::applyPending) // the list must not change inside a scroll callback
+            if (!stress) return
             val pct = if (scrollTiles == 0) 0f else 100f * scrollEmptyTiles / scrollTiles
             Log.i(TAG, "scroll: frames=$scrollFrames emptyTileShare=${"%.1f".format(pct)}%")
             scrollFrames = 0; scrollTiles = 0; scrollEmptyTiles = 0
@@ -146,7 +156,7 @@ class GalleryView(
         setBackgroundColor(context.getColor(R.color.background))
         header.setSubtitle(" ") // keeps its line from the start: the month arrives during a layout pass
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
-        adapter.describe = { "Photo, ${monthLabel(it)}" }
+        adapter.describe = { context.getString(R.string.photo_in_month, monthLabel(it)) }
         adapter.tileHeight = (resources.displayMetrics.widthPixels - (span - 1) * gap) / span
         adapter.setSpan(span)
         rv.apply {
@@ -172,6 +182,7 @@ class GalleryView(
         addView(rv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         fast.rv = rv
+        fast.onRelease = { rv.post(::applyPending) }
         fast.labelForFraction = { f -> monthLabel(((f * (adapter.itemCount - 1)).roundToInt() - adapter.pad)) }
         addView(fast, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
@@ -196,7 +207,10 @@ class GalleryView(
     // ---------------------------------------------------------------- touch: the pinch sees every event first,
     // so it also works when one finger was already scrolling. From then on the grid gets nothing until all are up.
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) pinchOwnsTouch = false
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            pinchOwnsTouch = false
+            shift.finish() // touches land on the real positions
+        }
         pinch.onTouchEvent(e)
         if (pinch.active && !pinchOwnsTouch) {
             pinchOwnsTouch = true
@@ -213,6 +227,7 @@ class GalleryView(
     private fun beginPinch(fx: Float, fy: Float) {
         settle?.cancel()
         settle = null
+        shift.finish()
         parent?.requestDisallowInterceptTouchEvent(true)
         if (!morphing) { // an interrupted glide keeps its anchor, so it does not jump
             rv.stopScroll()
@@ -275,6 +290,7 @@ class GalleryView(
         showColumns(target.toFloat())
         morphing = false
         prefs.edit().putInt(PREF_SPAN, span).apply()
+        post(::applyPending)
     }
 
     /** Show [c] columns, fractional while pinching. */
@@ -361,11 +377,100 @@ class GalleryView(
         val pos = anchorIndex + adapter.pad
         val row = pos / span
         lm.scrollToPositionWithOffset(pos, (row * pitch(span) - (if (row > 0) gap else 0) - scrollOffset(span)).roundToInt())
-        // Lay out now so this same frame can move the new tiles.
-        rv.measure(MeasureSpec.makeMeasureSpec(rv.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rv.height, MeasureSpec.EXACTLY))
-        rv.layout(rv.left, rv.top, rv.right, rv.bottom)
+        layoutNow() // so this same frame can move the new tiles
         chooseFlowIndex()
         updateMonth()
+    }
+
+    private fun layoutNow() {
+        rv.measure(MeasureSpec.makeMeasureSpec(rv.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rv.height, MeasureSpec.EXACTLY))
+        rv.layout(rv.left, rv.top, rv.right, rv.bottom)
+    }
+
+    // ---------------------------------------------------------------- library changes
+
+    override fun onPhotos(photos: Photos, visible: Boolean) {
+        pending = photos
+        applyPending(visible)
+    }
+
+    private fun applyPending() = applyPending(visible = true)
+
+    private fun applyPending(visible: Boolean) {
+        val next = pending ?: return
+        if (morphing || fast.dragging || rv.scrollState != RecyclerView.SCROLL_STATE_IDLE) return
+        pending = null
+        apply(next, animate = visible && isShown)
+    }
+
+    /** A photo tile on screen: adapter position and top edge. */
+    private class Seen(val cell: Int, val top: Int, val view: SquareImageView)
+
+    private fun seenTiles() = (0 until rv.childCount).mapNotNull { n ->
+        val v = rv.getChildAt(n) as SquareImageView
+        val cell = rv.getChildAdapterPosition(v)
+        if (cell >= adapter.pad) Seen(cell, v.top, v) else null
+    }
+
+    private fun apply(next: Photos, animate: Boolean) {
+        shift.finish()
+        val old = photos
+        val oldPad = adapter.pad
+        val atEnd = !rv.canScrollVertically(1)
+        val before = seenTiles()
+        // The first tile that is fully on screen and still exists tells how far the content moved.
+        val newIndex = indicesOf(next.ids, before.map { old.ids[it.cell - oldPad] })
+        val anchor = before.filter { old.ids[it.cell - oldPad] in newIndex }.let { kept -> kept.firstOrNull { it.top >= 0 } ?: kept.firstOrNull() }
+
+        photos = next
+        adapter.submit(next.ids, span)
+        val last = adapter.itemCount - 1
+        if (rv.width == 0 || before.isEmpty() || last < 0) { // nothing on screen to keep in place
+            if (last >= 0) rv.scrollToPosition(last)
+            return
+        }
+        if (atEnd || anchor == null) {
+            lm.scrollToPositionWithOffset(last, rv.height - rv.paddingBottom - pitch(span))
+        } else {
+            val cell = newIndex.getValue(old.ids[anchor.cell - oldPad]) + adapter.pad
+            // Scroll by the whole rows nearest to that, not by the tile's own row: a tile that only wrapped to
+            // the end of the row above must not drag the whole screen a row down with it.
+            val rows = ((cell - anchor.cell) / span.toFloat()).roundToInt()
+            val top = anchor.top + (cell / span - anchor.cell / span - rows) * pitch(span)
+            lm.scrollToPositionWithOffset(cell, top - if (cell >= span) gap else 0)
+        }
+        shifting = animate
+        layoutNow()
+        shifting = false
+        updateMonth()
+        if (animate) startShift(old, oldPad, before.first())
+    }
+
+    /** Send every tile now on screen from where it was with the [old] list to where it is. */
+    private fun startShift(old: Photos, oldPad: Int, sample: Seen) {
+        val after = seenTiles()
+        val first = after.firstOrNull() ?: return
+        val pitch = pitch(span)
+        // How far the scroll position moved: whole rows become cells in the flow, the rest is a plain slide.
+        val moved = (first.cell / span * pitch - first.top) - (sample.cell / span * pitch - sample.top)
+        val rows = (moved.toFloat() / pitch).roundToInt()
+        val oldIndex = indicesOf(old.ids, after.map { photos.ids[it.cell - adapter.pad] })
+        val tiles = after.map { t ->
+            val was = oldIndex[photos.ids[t.cell - adapter.pad]]
+            GridShift.Tile(t.view, t.cell, was?.let { it + oldPad + rows * span - t.cell })
+        }
+        // A big change (bulk copy or delete) would send tiles racing across many rows: just show the result.
+        if (tiles.any { abs(it.from ?: 0) > MAX_FLOW_ROWS * span }) return
+        morphPitch = pitch.toFloat()
+        shift.start(tiles.filter { it.from != 0 || moved != rows * pitch }, span, pitch, gap, (moved - rows * pitch).toFloat())
+    }
+
+    /** Where each of [wanted] is in [ids]; one pass over the library. */
+    private fun indicesOf(ids: LongArray, wanted: List<Long>): Map<Long, Int> {
+        val set = wanted.toHashSet()
+        val found = HashMap<Long, Int>(set.size * 2)
+        for (i in ids.indices) if (ids[i] in set) found[ids[i]] = i
+        return found
     }
 
     private fun tilePx() = resources.displayMetrics.widthPixels / span
@@ -414,6 +519,7 @@ class GalleryView(
         const val TAG = "GridSpike"
         const val PREF_SPAN = "span"
         const val PRELOAD_ROWS = 4
+        const val MAX_FLOW_ROWS = 2
         const val STIFFNESS = 320f
         const val RUBBER = 0.3f
     }

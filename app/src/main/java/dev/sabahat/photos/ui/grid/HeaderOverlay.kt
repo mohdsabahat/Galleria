@@ -35,7 +35,7 @@ class HeaderOverlay(context: Context, title: String, onPhotos: Boolean, onBack: 
             if (onPhotos) intArrayOf(0xB3000000.toInt(), 0x66000000, Color.TRANSPARENT)
             else intArrayOf(0xFF000000.toInt() or bg, 0xF2000000.toInt() or bg, 0xE6000000.toInt() or bg, bg),
         )
-        onBack?.let { content.addView(context.iconButton(R.drawable.ic_back, "Back", fg, it), lp(48, 48, start = 4)) }
+        onBack?.let { content.addView(context.iconButton(R.drawable.ic_back, context.getString(R.string.back), fg, it), lp(48, 48, start = 4)) }
         content.addView(context.column { addView(heading); addView(sub) }, lp(0, WRAP, 1f, start = if (onBack == null) 16 else 4, end = 8))
         content.setPaddingRelative(0, 0, dp(8), 0)
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, dp(CONTENT_DP)))

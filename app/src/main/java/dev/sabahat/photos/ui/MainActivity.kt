@@ -10,7 +10,8 @@ import android.os.Bundle
 import android.widget.TextView
 import androidx.core.view.WindowCompat
 import dev.sabahat.photos.R
-import dev.sabahat.photos.data.PhotoRepository
+import dev.sabahat.photos.data.PhotoLibrary
+import dev.sabahat.photos.data.Photos
 import dev.sabahat.photos.data.ThumbnailLoader
 import dev.sabahat.photos.ui.grid.GalleryView
 import dev.sabahat.photos.ui.viewer.ZoomDemo
@@ -20,6 +21,8 @@ import dev.sabahat.photos.ui.viewer.ZoomDemo
  */
 class MainActivity : Activity() {
     private var shell: AppShell? = null
+    private var library: PhotoLibrary? = null
+    private val loader by lazy { ThumbnailLoader(this, 400) }
 
     /** The Appearance setting: System, Light or Dark. */
     override fun attachBaseContext(base: Context) {
@@ -55,25 +58,39 @@ class MainActivity : Activity() {
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) showGallery() else showMessage(R.string.permission_needed)
     }
 
+    override fun onStart() {
+        super.onStart()
+        library?.start()
+    }
+
     override fun onStop() {
         super.onStop()
+        library?.stop()
         shell?.loader?.saveColors()
     }
 
+    override fun onDestroy() {
+        library?.close()
+        super.onDestroy()
+    }
+
     private fun showGallery() {
-        Thread {
-            var photos = PhotoRepository(contentResolver).load()
-            val stress = intent.getBooleanExtra("stress", false)
-            if (stress && photos.size > 0) photos = photos.cycled(10_000)
-            val span = if (intent.hasExtra("span")) intent.getIntExtra("span", 3) else null
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (photos.size == 0) { showMessage(R.string.no_photos); return@runOnUiThread }
-                val pinchDemo = intent.getBooleanExtra("pinchdemo", false)
-                shell = AppShell(this, photos, ThumbnailLoader(this, 400)) { GalleryView(it, span, stress, pinchDemo) }.also { setContentView(it) }
-                if (intent.getBooleanExtra("zoomdemo", false)) shell?.let { s -> s.postDelayed({ ZoomDemo(s).run() }, 1000) }
-            }
-        }.start()
+        library = PhotoLibrary(contentResolver, loader::prime, ::show).also { it.start() }
+    }
+
+    /** The first list builds the app; later ones update it. */
+    private fun show(loaded: Photos) {
+        if (isDestroyed) return
+        val stress = intent.getBooleanExtra("stress", false)
+        shell?.let { if (!stress) it.updatePhotos(loaded); return }
+        if (loaded.size == 0) { showMessage(R.string.no_photos); return }
+        val photos = if (stress) loaded.cycled(10_000) else loaded
+        val span = if (intent.hasExtra("span")) intent.getIntExtra("span", 3) else null
+        val pinchDemo = intent.getBooleanExtra("pinchdemo", false)
+        val s = AppShell(this, photos, loader) { GalleryView(it, span, stress, pinchDemo) }
+        shell = s
+        setContentView(s)
+        if (intent.getBooleanExtra("zoomdemo", false)) s.postDelayed({ ZoomDemo(s).run() }, 1000)
     }
 
     private fun showMessage(res: Int) {

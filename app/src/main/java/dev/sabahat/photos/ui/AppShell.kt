@@ -1,5 +1,6 @@
 package dev.sabahat.photos.ui
 
+import dev.sabahat.photos.R
 import android.app.Activity
 import android.content.Context
 import android.view.Gravity
@@ -24,6 +25,7 @@ import dev.sabahat.photos.ui.dock.DockView
 import dev.sabahat.photos.ui.people.PeopleScreen
 import dev.sabahat.photos.ui.places.PlacesScreen
 import dev.sabahat.photos.ui.search.SearchScreen
+import dev.sabahat.photos.ui.viewer.TileSource
 import dev.sabahat.photos.ui.viewer.ViewerScreen
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -35,12 +37,14 @@ import kotlin.math.roundToInt
  */
 class AppShell(
     private val activity: Activity,
-    val photos: Photos,
+    initialPhotos: Photos,
     val loader: ThumbnailLoader,
     private val library: (AppShell) -> Screen,
 ) : FrameLayout(activity) {
     val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
-    val samples by lazy { Samples(photos) }
+    var photos = initialPhotos
+        private set
+    val samples by lazy { Samples(initialPhotos) } // made-up data: stays as it was at launch
 
     private val pages = arrayOfNulls<Screen>(TABS)      // built when first shown, to keep launch fast
     private val pageHost = FrameLayout(context)
@@ -193,7 +197,7 @@ class AppShell(
         stack += s
         addView(s, LayoutParams(MATCH, MATCH))
         applyInsets(s)
-        if (s !is Sheet) {
+        if (!s.animateIn()) {
             s.alpha = 0f
             if (s !is ViewerScreen) s.translationX = width / 6f
             s.animate().alpha(1f).translationX(0f).setDuration(200).start()
@@ -207,9 +211,8 @@ class AppShell(
         s.closing = true
         s.onRemoved()
         updateBelow()
-        when (s) {
-            is Sheet -> s.animateOut { removeView(s) }
-            else -> s.animate().alpha(0f).translationX(if (s is ViewerScreen) 0f else width / 6f).setDuration(160).withEndAction { removeView(s) }.start()
+        if (!s.animateOut { removeView(s) }) {
+            s.animate().alpha(0f).translationX(if (s is ViewerScreen) 0f else width / 6f).setDuration(160).withEndAction { removeView(s) }.start()
         }
     }
 
@@ -225,10 +228,17 @@ class AppShell(
         return true
     }
 
-    fun openViewer(ids: LongArray, index: Int) = push(ViewerScreen(this, ids, index))
+    /** Only the library follows changes; screens already open keep the list they were opened with. */
+    fun updatePhotos(next: Photos) {
+        photos = next
+        pages[0]?.onPhotos(next, visible = tab == 0 && stack.isEmpty())
+    }
+
+    /** With [tiles] the photo grows out of its tile and shrinks back into it. */
+    fun openViewer(ids: LongArray, index: Int, tiles: TileSource? = null) = push(ViewerScreen(this, ids, index, tiles))
 
     /** Everything that is only a design so far ends here. */
-    fun notBuilt() = Toast.makeText(context, "Design only, not built yet", Toast.LENGTH_SHORT).show()
+    fun notBuilt() = Toast.makeText(context, context.getString(R.string.not_built), Toast.LENGTH_SHORT).show()
 
     fun setDockStyleB(b: Boolean) {
         prefs.edit().putBoolean(PREF_DOCK_B, b).apply()
