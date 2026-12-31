@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.util.Size
 import android.view.GestureDetector
 import android.view.Gravity
@@ -51,7 +52,7 @@ import dev.sabahat.photos.ui.people.PersonScreen
 import dev.sabahat.photos.ui.people.pickPerson
 import dev.sabahat.photos.data.photoUri
 import dev.sabahat.photos.ui.*
-import dev.sabahat.photos.ui.grid.HeaderOverlay
+import dev.sabahat.photos.ui.dock.DockView
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.max
@@ -62,6 +63,9 @@ import kotlin.math.sqrt
  * details, drag down to close: the photo follows the finger. It grows out of the tapped tile and shrinks back into it ([tiles]).
  * Videos play in place. For photos in the trash ([inTrash]) the actions are restore and delete forever.
  * A pill says when the photo has exact copies ([showCopies]).
+ *
+ * "One dock" (D-96): the controls are the dock of the tabs with other buttons, at the same place; back, place and date
+ * are in a pill at the top, everything else in a menu next to it. All of it is glass over [stage].
  */
 class ViewerScreen(
     private val shell: AppShell,
@@ -90,15 +94,30 @@ class ViewerScreen(
             return super.dispatchTouchEvent(e)
         }
     }
-    private val strip = RecyclerView(context)
-    private val header = HeaderOverlay(context, "", onPhotos = true, onBack = { shell.pop() })
-    private val bottomBar = context.column { setBackgroundColor(0xCC000000.toInt()); isClickable = true }
+    private val strip: RecyclerView = object : RecyclerView(context) {
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); spread() }
+        override fun onScrolled(dx: Int, dy: Int) = spread()
+
+        /** The photo in the centre is larger, with space around it. */
+        private fun spread() {
+            for (i in 0 until childCount) getChildAt(i).let { v ->
+                val far = ((v.left + v.right - width) / 2f / thumb).coerceIn(-1f, 1f) // 0 = in the centre
+                v.scaleX = 1f + 0.25f * (1f - abs(far)); v.scaleY = v.scaleX
+                v.translationX = far * dp(12)
+            }
+        }
+    }
+    private val stage = GlassStage(context)      // what shows through the glass
+    private val header = FrameLayout(context)
+    private val heading = context.label("", 15, Color.WHITE, bold = true).singleLine().apply { isAccessibilityHeading = true }
+    private val sub = context.label("", 13, Color.WHITE).singleLine()
+    private val bottomBar = context.column { clipChildren = false; clipToPadding = false }
     private val copies = context.label("", 13, Color.WHITE, bold = true)
     private var identical = emptyList<ExactCopies.Copy>() // the shown photo and its copies
     private var details: PhotoDetails? = null
     private var chrome = true
     private val heart: ImageView
-    private val thumb = dp(46)
+    private val thumb = dp(36)
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var fingers = 0 // most fingers down at once in this gesture
@@ -273,9 +292,10 @@ class ViewerScreen(
                 }
             })
         }
-        addView(pager, LayoutParams(MATCH, MATCH))
-        addView(video, LayoutParams(MATCH, MATCH))
-        addView(hero, LayoutParams(MATCH, MATCH))
+        stage.addView(pager, LayoutParams(MATCH, MATCH))
+        stage.addView(video, LayoutParams(MATCH, MATCH))
+        stage.addView(hero, LayoutParams(MATCH, MATCH))
+        addView(stage, LayoutParams(MATCH, MATCH))
         hero.visibility = View.GONE
 
         copies.apply {
@@ -286,32 +306,53 @@ class ViewerScreen(
             asButton()
             setOnClickListener { shell.push(CopiesScreen(shell, identical, ids[index])) }
         }
-        header.addAction(R.drawable.ic_info, context.getString(R.string.details)) { showDetails() }
+        val screen = resources.displayMetrics.widthPixels
+        heading.maxWidth = screen - dp(12 + 48 + 18 + 8 + 48 + 12)
+        sub.maxWidth = heading.maxWidth
+        header.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x66000000, 0)) // for the status bar's icons
+        header.addView(GlassBox(shell, stage, 24, night = true).apply {
+            addView(context.row {
+                minimumHeight = dp(48)
+                addView(context.iconButton(R.drawable.ic_back, context.getString(R.string.back), Color.WHITE) { shell.pop() }, lp(48, 48))
+                addView(context.column { addView(heading); addView(sub) }, lp(WRAP, WRAP, end = 18))
+            }, LayoutParams(WRAP, WRAP))
+        }, fp(WRAP, WRAP, start = 12))
 
-        header.background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xE6000000.toInt(), 0xCC000000.toInt(), 0),
-        ) // darker than over the grid: the date must stay readable on any photo
-        bottomBar.addView(video.bar, bottomBar.lp(MATCH, WRAP))
-        bottomBar.addView(FrameLayout(context).apply {
-            addView(strip, LayoutParams(MATCH, MATCH))
-            addView(View(context).apply { background = context.rounded(0, 2, Color.WHITE) }, LayoutParams(thumb, MATCH, Gravity.CENTER)) // current photo
-        }, bottomBar.lp(MATCH, 58, top = 8))
-        fun action(icon: Int, name: String, color: Int = Color.WHITE, onClick: () -> Unit) = context.iconAction(icon, name, color, onClick)
-        val fav = action(R.drawable.ic_heart, context.getString(R.string.favourite)) { toggleFavourite() }
+        /** Its own round button, like Search in the dock. */
+        fun knob(icon: Int, name: Int, size: Int, color: Int = Color.WHITE, onClick: (View) -> Unit) = GlassBox(shell, stage, size / 2, night = true).apply {
+            lateinit var button: View
+            button = context.iconButton(icon, context.getString(name), color) { onClick(button) }
+            addView(button, LayoutParams(dp(size), dp(size)))
+        }
+        if (!inTrash) header.addView(knob(R.drawable.ic_more, R.string.more, 48, onClick = ::openMenu), fp(48, 48, Gravity.TOP or Gravity.END, end = 12))
+
+        video.bar.background = context.rounded(0xB3161616.toInt(), 24)
+        bottomBar.addView(video.bar, bottomBar.lp(MATCH, WRAP, start = 16, end = 16))
+        bottomBar.addView(strip, bottomBar.lp(MATCH, STRIP_DP, top = 8, bottom = 8))
+        fun action(icon: Int, name: Int, onClick: () -> Unit) = context.iconAction(icon, context.getString(name), Color.WHITE, onClick)
+        val fav = action(R.drawable.ic_heart, R.string.favourite) { toggleFavourite() }
         heart = fav.getChildAt(0) as ImageView
+        val info = action(R.drawable.ic_info, R.string.details) { showDetails() }
         bottomBar.addView(context.row {
-            if (inTrash) listOf(
-                action(R.drawable.ic_restore, context.getString(R.string.restore_photos)) { shell.restore(listOf(ids[index])) },
-                action(R.drawable.ic_delete, context.getString(R.string.delete_forever), 0xFFFF6B5E.toInt()) { ids[index].let { id -> shell.deleteForever(listOf(id)) { gone += id } } },
-            ).forEach { addView(it, lp(0, WRAP, 1f)) }
-            else listOf(
-                action(R.drawable.ic_share, context.getString(R.string.share)) { shell.actions.send(Intent.ACTION_SEND, ids[index], R.string.share) },
-                fav,
-                action(R.drawable.ic_edit, context.getString(R.string.edit_in)) { shell.actions.send(Intent.ACTION_EDIT, ids[index], R.string.edit_in) },
-                action(R.drawable.ic_open, context.getString(R.string.open_with)) { shell.actions.send(Intent.ACTION_VIEW, ids[index], R.string.open_with) },
-                action(R.drawable.ic_delete, context.getString(R.string.delete), 0xFFFF6B5E.toInt()) { shell.delete(ids[index]) },
-            ).forEach { addView(it, lp(0, WRAP, 1f)) }
-        }, bottomBar.lp(MATCH, WRAP, start = 4, end = 4, top = 4))
+            clipChildren = false
+            addView(GlassBox(shell, stage, DockView.HEIGHT_DP / 2, night = true).apply {
+                addView(context.row {
+                    setPadding(dp(8), 0, dp(8), 0)
+                    (if (inTrash) listOf(action(R.drawable.ic_restore, R.string.restore_photos) { shell.restore(listOf(ids[index])) }, info)
+                    else listOf(
+                        action(R.drawable.ic_share, R.string.share) { shell.actions.send(Intent.ACTION_SEND, ids[index], R.string.share) },
+                        fav,
+                        info,
+                        action(R.drawable.ic_edit, R.string.edit) { shell.actions.send(Intent.ACTION_EDIT, ids[index], R.string.edit_in) },
+                    )).forEach { addView(it, lp(0, WRAP, 1f)) }
+                }, LayoutParams(MATCH, MATCH))
+            }, lp(0, DockView.HEIGHT_DP, 1f))
+            addView(
+                if (inTrash) knob(R.drawable.ic_delete, R.string.delete_forever, DockView.HEIGHT_DP, RED) { ids[index].let { id -> shell.deleteForever(listOf(id)) { gone += id } } }
+                else knob(R.drawable.ic_delete, R.string.delete, DockView.HEIGHT_DP, RED) { shell.delete(ids[index]) },
+                lp(DockView.HEIGHT_DP, DockView.HEIGHT_DP, start = DockView.GAP_DP),
+            )
+        }, LinearLayout.LayoutParams(minOf(screen - dp(32), dp(360)), WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL }) // exactly where the dock is
         addView(bottomBar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         addView(header, LayoutParams(MATCH, WRAP))
         addView(copies, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
@@ -430,11 +471,12 @@ class ViewerScreen(
         background {
             if (ids[index] != id) return@background // already swiped on
             val d = PhotoDetails.load(context.contentResolver, id)
+            val place = Places.short(context.applicationContext, id)
             post {
                 if (ids[index] != id) return@post
                 details = d
-                header.setTitle(d?.date ?: "")
-                header.setSubtitle(d?.time ?: "")
+                heading.text = place ?: d?.date ?: ""
+                sub.text = if (place == null || d == null) d?.time ?: "" else context.getString(R.string.date_and_time, d.date, d.clock)
             }
         }
     }
@@ -479,7 +521,24 @@ class ViewerScreen(
         centreStrip()
     }
 
-    // ---------------------------------------------------------------- actions in the details
+    // ---------------------------------------------------------------- the menu
+
+    private fun openMenu(button: View) {
+        val id = ids[index]
+        val photo = id !in Videos
+        fun item(icon: Int, name: Int, bind: (LinearLayout) -> Unit = {}, run: () -> Unit) = MenuItem(icon, context.getString(name), bind = bind, run = run)
+        shell.push(GlassMenu(shell, button, listOfNotNull(
+            item(R.drawable.ic_open, R.string.open_with) { shell.actions.send(Intent.ACTION_VIEW, id, R.string.open_with) },
+            item(R.drawable.ic_shield, R.string.privacy_check, bind = ::markPrivacy) { privacyCheck() },
+            item(R.drawable.ic_location_off, R.string.share_private) { cleanCopy(id, share = true) },
+            item(R.drawable.ic_wallpaper, R.string.wallpaper, run = ::wallpaper).takeIf { photo },
+            item(R.drawable.ic_print, R.string.print, run = ::print).takeIf { photo },
+        ) + null + pinned().mapNotNull(shell.actions::app).map { app -> MenuItem(0, app.name, picture = app.icon) { shell.actions.openIn(app.key, id) } } +
+            item(R.drawable.ic_pin, R.string.pin_an_app, run = ::pickApps), night = true))
+    }
+
+    /** Back from a menu or a sheet: a playing video hides the controls again. */
+    override fun onShown() { if (!closed && chrome && video.isPlaying) hideSoon(NEXT_HIDE_MS) }
 
     private fun wallpaper() = shell.actions.send(Intent.ACTION_ATTACH_DATA, ids[index], R.string.wallpaper)
 
@@ -496,7 +555,7 @@ class ViewerScreen(
         background {
             val n = PrivacyCheck.run(app.contentResolver, id, name).orEmpty().count { it.kind.serious }
             if (n > 0) post {
-                val warn = context.getColor(R.color.delete)
+                val warn = RED // on dark glass in both themes
                 (button.getChildAt(0) as ImageView).imageTintList = ColorStateList.valueOf(warn)
                 (button.getChildAt(1) as TextView).apply { text = resources.getQuantityString(R.plurals.privacy_warnings, n, n); setTextColor(warn); button.contentDescription = text }
             }
@@ -553,15 +612,14 @@ class ViewerScreen(
             addView(context.sectionTitle(context.getString(R.string.clean_title)), lp(MATCH, WRAP, top = 20))
             addView(context.secondary(context.getString(R.string.clean_about)), lp(MATCH, WRAP, top = 2))
             addView(context.row {
-                addView(context.button(context.getString(R.string.save_clean), primary = false) { cleanCopy(id, share = false) }, lp(0, WRAP, 1f, end = 6))
-                addView(context.button(context.getString(R.string.share_clean)) { cleanCopy(id, share = true) }, lp(0, WRAP, 1f, start = 6))
+                addView(context.button(context.getString(R.string.save_clean), primary = false) { shell.pop(); cleanCopy(id, share = false) }, lp(0, WRAP, 1f, end = 6))
+                addView(context.button(context.getString(R.string.share_clean)) { shell.pop(); cleanCopy(id, share = true) }, lp(0, WRAP, 1f, start = 6))
             }, lp(MATCH, WRAP, top = 10))
         }
         addView(context.secondary(context.getString(R.string.privacy_limits), 12), lp(MATCH, WRAP, top = 18))
     }
 
     private fun cleanCopy(id: Long, share: Boolean) {
-        shell.pop()
         shell.toast(R.string.making_copy)
         val app = context.applicationContext
         Thread { // its own: a long video must not hold up the viewer, or be cut off when it closes
@@ -598,7 +656,7 @@ class ViewerScreen(
 
     private fun pinned() = shell.prefs.getString(PREF_PINNED, "")!!.split('\n').filter { it.isNotEmpty() }
 
-    /** Pick up to [MAX_PINNED] apps; they then sit in the details of every photo. */
+    /** Pick up to [MAX_PINNED] apps; they then sit in the menu of every photo. */
     private fun pickApps() = shell.push(Sheet(shell, context.getString(R.string.pin_an_app)) { _ ->
         addView(context.secondary(context.getString(R.string.pin_about, MAX_PINNED)), lp(MATCH, WRAP, start = 20, end = 20, bottom = 8))
         val list = context.column {}
@@ -663,31 +721,6 @@ class ViewerScreen(
             val (app, id) = context.applicationContext to ids[index]
             Thread { Places.of(app, id)?.let { name -> placeLine.post { place.text = name; placeLine.visibility = View.VISIBLE } } }.start()
             showPeople(this, ids[index])
-            if (inTrash) return@Sheet
-            addView(View(context).apply { setBackgroundColor(context.getColor(R.color.dock_outline)) }, lp(MATCH, 1, top = 16, bottom = 4))
-            addView(context.row {
-                gravity = Gravity.TOP
-                listOfNotNull(
-                    Triple(R.drawable.ic_wallpaper, R.string.wallpaper, ::wallpaper).takeIf { ids[index] !in Videos },
-                    Triple(R.drawable.ic_print, R.string.print, ::print).takeIf { ids[index] !in Videos },
-                    Triple(R.drawable.ic_shield, R.string.privacy_check) { shell.pop(); privacyCheck() },
-                    Triple(R.drawable.ic_pin, R.string.pin_an_app) { shell.pop(); pickApps() },
-                ).forEach { (icon, name, run) ->
-                    val button = context.iconAction(icon, context.getString(name)) { run() }
-                    if (icon == R.drawable.ic_shield) markPrivacy(button)
-                    addView(button, lp(0, WRAP, 1f))
-                }
-            }, lp(MATCH, WRAP, start = 8, end = 8))
-            val apps = pinned().mapNotNull(shell.actions::app)
-            if (apps.isNotEmpty()) addView(context.row {
-                gravity = Gravity.TOP
-                apps.forEach { app ->
-                    addView(context.iconAction(R.drawable.ic_open, app.name) { shell.actions.openIn(app.key, ids[index]) }.apply {
-                        (getChildAt(0) as ImageView).apply { setImageDrawable(app.icon); imageTintList = null; scaleType = ImageView.ScaleType.FIT_CENTER }
-                    }, lp(0, WRAP, 1f))
-                }
-                repeat(4 - apps.size) { addView(View(context), lp(0, 1, 1f)) }
-            }, lp(MATCH, WRAP, start = 8, end = 8))
         })
     }
 
@@ -737,9 +770,9 @@ class ViewerScreen(
     }
 
     override fun onInsets(top: Int, bottom: Int) {
-        header.setTopInset(top)
+        header.setPadding(0, top + dp(8), 0, dp(16))
         (copies.layoutParams as LayoutParams).topMargin = top + dp(64)
-        bottomBar.setPadding(0, 0, 0, bottom + dp(4))
+        bottomBar.setPadding(0, 0, 0, maxOf(bottom, dp(8)) + dp(8)) // as the dock
     }
 
     override fun onRemoved() {
@@ -805,8 +838,8 @@ class ViewerScreen(
         override fun getItemCount() = ids.size
         override fun onCreateViewHolder(parent: ViewGroup, type: Int) = Holder(ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            layoutParams = RecyclerView.LayoutParams(thumb, MATCH)
-            setPadding(dp(1), 0, dp(1), 0)
+            layoutParams = RecyclerView.LayoutParams(thumb - 2 * dp(1), MATCH).apply { setMargins(dp(1), dp(STRIP_DP * 0.1f), dp(1), dp(STRIP_DP * 0.1f)) } // room to grow in the centre
+            clipRound(5)
         })
         override fun onBindViewHolder(h: Holder, position: Int) {
             shell.loader.into(h.image, ids[position], thumb)
@@ -824,6 +857,8 @@ fun interface TileSource {
 }
 
 private const val STIFFNESS = 380f
+private const val STRIP_DP = 56
+private const val RED = 0xFFFF6B5E.toInt()
 private const val FIRST_HIDE_MS = 1500L
 private const val NEXT_HIDE_MS = 2500L
 private const val SETTLED_MS = 250L

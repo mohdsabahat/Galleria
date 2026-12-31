@@ -16,10 +16,11 @@ import dev.sabahat.photos.ui.settings.SettingsScreen
 open class PhotoListScreen(protected val shell: AppShell, title: String, subtitle: String, ids: LongArray) : Screen(shell.context) {
     protected val header = HeaderOverlay(context, title, onPhotos = false, onBack = { shell.pop() }).apply { setSubtitle(subtitle) }
     protected val rv = photoGrid(shell)
+    private val stage = GlassStage(context).apply { addView(rv, LayoutParams(MATCH, MATCH)) }
     protected var shown = ids
         private set
     protected val selection = Selection(rv, { (rv.adapter as PhotoGridAdapter).idAt(it) }) { onSelection() }
-    private val bar by lazy { SelectionBar(shell, header, selection) { shown }.also { addView(it, it.params(insetBottom)) } }
+    private val bar by lazy { SelectionBar(shell, header, selection, stage) { shown }.also { addView(it, it.params(insetBottom)) } }
     protected var insetBottom = 0
         private set
     protected var chips: View? = null
@@ -37,7 +38,7 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
     init {
         setBackgroundColor(context.getColor(R.color.background))
         isClickable = true
-        addView(rv, LayoutParams(MATCH, MATCH))
+        addView(stage, LayoutParams(MATCH, MATCH))
         addView(header, LayoutParams(MATCH, WRAP))
         show(ids)
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }

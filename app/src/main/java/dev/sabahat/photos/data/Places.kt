@@ -29,11 +29,17 @@ class Places(val located: Int, val list: List<Place>?, val named: Map<String, Se
             return Places(spots.size, towns.values.map { (town, ids) -> Place(town, ids.toLongArray()) }.sortedByDescending { it.ids.size }, named)
         }
 
-        /** "Baga, Goa, India" for one photo; null without a position or a name. Blocking. */
-        fun of(context: Context, photo: Long): String? {
+        private fun town(context: Context, photo: Long): PlaceNames.Town? {
             val at = Indexer.places.position(photo) ?: return null
-            val town = PlaceNames.open(context)?.find(at.lat, at.lon) ?: return null
-            return listOfNotNull(town.area, town.name, town.around.ifEmpty { null }).joinToString(", ")
+            return PlaceNames.open(context)?.find(at.lat, at.lon)
         }
+
+        /** "Baga, Goa, India" for one photo; null without a position or a name. Blocking. */
+        fun of(context: Context, photo: Long): String? =
+            town(context, photo)?.let { listOfNotNull(it.area, it.name, it.around.ifEmpty { null }).joinToString(", ") }
+
+        /** The same without region and country, for a heading. Blocking. */
+        fun short(context: Context, photo: Long): String? =
+            town(context, photo)?.let { listOfNotNull(it.area, it.name).joinToString(", ") }
     }
 }

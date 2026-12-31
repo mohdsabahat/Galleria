@@ -83,13 +83,15 @@ Approved by the owner on 2026-12-31. The design of the viewer, menus and logo is
    - Hint when a name is already used by somebody else (same names stay allowed)
    - `HeaderOverlay`: a comment swallowed `.singleLine()` and the heading mark for screen readers
    - README and the new logo went out with this version
-2. ☐ **0.10.0** New viewer look, glass menus and glass selection bar
+2. ☑ **0.10.0** New viewer look, glass menus, glass selection bar (D-99); find a person by name (owner). Approved, merged
+   - ☐ **Better matching (proposed 0.10.1, D-100)**: ask "Is this Sam?" for near misses; when a face is alike to two groups, ask whether those are one person; compare clear leftover faces too; "Match faces again" button; a page in People with all Unknown faces
+   - ☐ **Three app icons** (owner, D-101): morning, dusk, night, chosen in Settings > Appearance; switching by itself by season or festival to be decided
 3. ☐ **0.11.0** Fast-scroll bar and a sort menu (newest, oldest, largest, smallest) in lists, not in Library; "only these people" in search
 4. ☐ **0.12.0** Hand-over mode; share with faces blurred
 5. ☐ Later: locked album (hidden completely, not blurred), hide a person
 6. ☐ "What's new" after an update, from the changelog (D-83)
 7. ☐ Lift a person out of a photo (D-81): first check the model's licence
-8. ☐ Promo kit in `tools/promo`, after 0.10.0 so it shows the final look; made-up photos only. **Must be easy to make new videos from**: one short text file per video (scenes, words, look, tall or wide), one command renders it. The same scenes give store pictures and the feature graphic. Message: light, fast, private
+8. ☐ Promo kit in `tools/promo`, after 0.10.0 so it shows the final look; made-up photos only. One idea: the sky of the logo goes from morning to night (owner). **Must be easy to make new videos from**: one short text file per video (scenes, words, look, tall or wide), one command renders it. The same scenes give store pictures and the feature graphic. Message: light, fast, private
 
 ## Ideas (not approved; ask before building)
 - Monuments (owner asked): name the sight a photo was taken at, from its position and the monuments, mosques, forts and temples in GeoNames. Only for photos with a position

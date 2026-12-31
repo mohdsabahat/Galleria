@@ -2,6 +2,13 @@
 
 One section per version, newest first, written for the people who use the app. The section of a version becomes the text of its GitHub release, so keep the `## x.y.z (date)` headings and plain `-` lists.
 
+## 0.10.0 (2026-12-31)
+- New photo view: the dock stays where it is and shows Share, Favourite, Details, Edit and Delete
+- The place, or the date, is in a small glass pill at the top; everything else is in the new ••• menu next to it
+- Glass menus, and a glass bar when you choose several photos (Android 13 and newer; solid before that)
+- The strip of small photos makes the current one larger
+- Find a person by name or relation: the search button in People
+
 ## 0.9.1 (2026-12-31)
 - New app icon: sun and mountains at dusk, in a frame that bends into a G
 - Faces that belong to nobody, also after "Not this person", show as "Unknown" in photo details. Tap one to say who it is

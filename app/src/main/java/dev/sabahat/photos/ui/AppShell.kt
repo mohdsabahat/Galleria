@@ -363,6 +363,13 @@ class AppShell(
         dock.styleA = !b
     }
 
+    /** Is glass wanted, and can this phone draw it? */
+    val glassOn get() = Build.VERSION.SDK_INT >= 33 && prefs.getBoolean(PREF_DOCK_GLASS, true)
+
+    /** What the owner sees now, for a menu that opens over it. */
+    val topView: View get() = stack.lastOrNull() ?: pageHost
+    val topIsDark get() = (stack.lastOrNull() ?: pages[tab])?.darkTop == true
+
     /** Glass needs Android 13; before that the dock keeps its solid base. */
     fun setDockGlass(on: Boolean) {
         prefs.edit().putBoolean(PREF_DOCK_GLASS, on).apply()
@@ -464,8 +471,7 @@ class AppShell(
 
     /** Call when the [Screen.darkTop] of a screen has changed. */
     fun updateStatusBar() {
-        val dark = (stack.lastOrNull() ?: pages[tab])?.darkTop == true
-        WindowInsetsControllerCompat(activity.window, this).isAppearanceLightStatusBars = !dark && !context.isNight
+        WindowInsetsControllerCompat(activity.window, this).isAppearanceLightStatusBars = !topIsDark && !context.isNight
     }
 
     /** Nothing but the photo or video: the system bars go too. A swipe from the edge brings them back for a moment. */

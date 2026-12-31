@@ -25,6 +25,9 @@
     <string name="name_and_relation">Name and relation</string>
     <string name="filter_chip">"%1$s  %2$d"</string>
     <string name="name">Name</string>
+    <string name="find_person">Find a person</string>
+    <string name="name_or_relation">Name or relation</string>
+    <string name="nobody_by_name">Nobody by that name</string>
     <string name="unnamed">Unnamed</string>
     <string name="unknown_face">Unknown</string>
     <string name="unknown_face_about">Unknown face. Tap to say who it is</string>
@@ -97,6 +100,7 @@
     <string name="copy_in">Copy in %1$s</string>
     <string name="favourite">Favourite</string>
     <string name="share">Share</string>
+    <string name="edit">Edit</string>
     <string name="edit_in">Edit in</string>
     <string name="open_with">Open with</string>
     <string name="date">Date</string>
@@ -217,9 +221,7 @@
     <string name="share_limit">Share up to %1$d at a time</string>
     <string name="delete_limit">Android deletes up to %1$d at a time</string>
     <string name="share_private">Share without location</string>
-    <string name="share_private_about">Copies with no place, time or device in them</string>
     <string name="select_days">Select the whole day</string>
-    <string name="select_days_about">Everything here from the same days</string>
     <string name="making_copies">Making clean copies…</string>
     <string name="on_this_day">On this day</string>
     <string name="this_week_in">This week in %1$d</string>
@@ -239,7 +241,7 @@
     <string name="location_none">This photo has no location</string>
     <string name="location_removed">Location removed</string>
     <string name="location_failed">The location could not be removed from this file</string>
-    <string name="pin_about">Up to %1$d apps you use most. They appear in the details of every photo.</string>
+    <string name="pin_about">Up to %1$d apps you use most. They appear in the menu of every photo.</string>
     <string name="pin_full">Unpin an app first</string>
     <string name="collections">Collections</string>
     <string name="memories">Memories</string>

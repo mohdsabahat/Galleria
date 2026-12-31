@@ -244,22 +244,25 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
     })
 }
 
+/** Face, name and a few words about them, to tap. */
+fun Context.personLine(face: FaceRef?, name: String, about: String, onClick: () -> Unit) = row {
+    minimumHeight = dp(64)
+    setPadding(dp(20), dp(8), dp(20), dp(8))
+    background = ripple(null, 0)
+    addView(ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        setBackgroundColor(context.getColor(R.color.surface))
+        clipCircle()
+        if (face != null) FaceCrops.into(this, face) else { setImageResource(R.drawable.ic_people); scaleType = ImageView.ScaleType.CENTER }
+    }, lp(48, 48, end = 16))
+    addView(context.column { addView(context.label(name, 16)); addView(context.secondary(about)) }, lp(0, WRAP, 1f))
+    asButton()
+    setOnClickListener { onClick() }
+}
+
 /** Whose face is it? Everybody but [except], named people first, or somebody new ([PeopleStore.NEW_PERSON]). */
 fun AppShell.pickPerson(except: Int, onPick: (Int) -> Unit) = push(Sheet(this, context.getString(R.string.move_to)) { sheet ->
-    fun line(face: FaceRef?, name: String, count: String, run: () -> Unit) = addView(context.row {
-        minimumHeight = dp(64)
-        setPadding(dp(20), dp(8), dp(20), dp(8))
-        background = context.ripple(null, 0)
-        addView(ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(context.getColor(R.color.surface))
-            clipCircle()
-            if (face != null) FaceCrops.into(this, face) else { setImageResource(R.drawable.ic_people); scaleType = ImageView.ScaleType.CENTER }
-        }, lp(48, 48, end = 16))
-        addView(context.column { addView(context.label(name, 16)); addView(context.secondary(count)) }, lp(0, WRAP, 1f))
-        asButton()
-        setOnClickListener { close(sheet); run() }
-    }, lp(MATCH, WRAP))
+    fun line(face: FaceRef?, name: String, count: String, run: () -> Unit) = addView(context.personLine(face, name, count) { close(sheet); run() }, lp(MATCH, WRAP))
     line(null, context.getString(R.string.new_person), context.getString(R.string.new_person_about)) { onPick(PeopleStore.NEW_PERSON) }
     Indexer.people.people().filter { it.id != except }.sortedBy { it.name.isEmpty() }.forEach { p ->
         line(p.cover, context.nameOf(p), resources.getQuantityString(R.plurals.photo_count, p.count, p.count)) { onPick(p.id) }

@@ -45,6 +45,8 @@ class DockGlass(context: Context, private val behind: View, private val strength
         val barRight = w - m - 2 * r - dp(DockView.GAP_DP)
         shader.setFloatUniform("bar", m, m, barRight, m + 2 * r)
         shader.setFloatUniform("knob", w - m - r, m + r, r)
+        shader.setFloatUniform("corner", r)
+        shader.setFloatUniform("lift", 0f)
         shapes.reset()
         shapes.addRoundRect(m, m, barRight, m + 2 * r, r, r, Path.Direction.CW)
         shapes.addCircle(w - m - r, m + r, r, Path.Direction.CW)
@@ -81,19 +83,22 @@ class DockGlass(context: Context, private val behind: View, private val strength
 
     companion object {
         const val MARGIN_DP = 16
-        private const val BLUR_DP = 10
+        const val BLUR_DP = 10
 
-        private const val GLASS = """
+        /** One rounded bar and one round button; [dev.sabahat.photos.ui.GlassBox] uses only the bar. */
+        internal const val GLASS = """
             uniform shader content;
             uniform float4 bar;
+            uniform float corner;
+            uniform float lift;
             uniform float3 knob;
             uniform float px;
             uniform float night;
 
             float shape(float2 p) { // distance to the edge, negative inside
                 float2 h = (bar.zw - bar.xy) * 0.5;
-                float2 q = abs(p - (bar.xy + bar.zw) * 0.5) - float2(h.x - h.y, 0.0);
-                float pill = length(max(q, float2(0.0))) - h.y;
+                float2 q = abs(p - (bar.xy + bar.zw) * 0.5) - (h - float2(corner));
+                float pill = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - corner;
                 return min(pill, length(p - knob.xy) - knob.z);
             }
 
@@ -111,7 +116,7 @@ class DockGlass(context: Context, private val behind: View, private val strength
                 // Richer colour, then a narrow brightness range: dark under light labels, light under dark ones.
                 float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
                 c = clamp(mix(float3(grey), c, 1.6), 0.0, 1.0);
-                c = night > 0.5 ? c * 0.40 + 0.045 : 1.0 - (1.0 - c) * 0.42;
+                c = night > 0.5 ? c * 0.40 + 0.045 + lift : 1.0 - (1.0 - c) * 0.42;
 
                 // Light from above left catches the rim there and, weaker, on the opposite side.
                 float rim = smoothstep(-1.6 * px, -0.4 * px, d);
