@@ -39,6 +39,7 @@ import dev.sabahat.photos.data.AppFolder
 import dev.sabahat.photos.data.CleanCopy
 import dev.sabahat.photos.data.ExactCopies
 import dev.sabahat.photos.data.FaceRef
+import dev.sabahat.photos.data.PeopleStore
 import dev.sabahat.photos.data.PhotoDetails
 import dev.sabahat.photos.data.PhotoFiles
 import dev.sabahat.photos.data.Places
@@ -47,6 +48,7 @@ import dev.sabahat.photos.data.Videos
 import dev.sabahat.photos.data.FaceCrops
 import dev.sabahat.photos.data.Indexer
 import dev.sabahat.photos.ui.people.PersonScreen
+import dev.sabahat.photos.ui.people.pickPerson
 import dev.sabahat.photos.data.photoUri
 import dev.sabahat.photos.ui.*
 import dev.sabahat.photos.ui.grid.HeaderOverlay
@@ -689,7 +691,7 @@ class ViewerScreen(
         })
     }
 
-    /** The faces grouped as somebody in this photo, each with a name; tap for all of that person's photos. */
+    /** Every face in this photo. Tap somebody for all their photos, or a face that belongs to nobody to say who it is. */
     private fun showPeople(sheet: LinearLayout, id: Long) {
         val found = Indexer.people.inPhoto(id)
         sheet.addView(context.secondary(context.getString(R.string.people), 12), sheet.lp(MATCH, WRAP, start = 20, end = 20, top = 10))
@@ -698,7 +700,8 @@ class ViewerScreen(
             return
         }
         sheet.addView(context.chipRow(found.map { p ->
-            val name = p.name.ifEmpty { context.getString(R.string.unnamed) }
+            val unknown = p.person <= 0
+            val name = if (unknown) context.getString(R.string.unknown_face) else p.name.ifEmpty { context.getString(R.string.unnamed) }
             context.column {
                 gravity = Gravity.CENTER_HORIZONTAL
                 addView(ImageView(context).apply {
@@ -708,15 +711,29 @@ class ViewerScreen(
                     FaceCrops.into(this, p.face)
                 }, lp(56, 56))
                 addView(context.label(name, 13).apply { gravity = Gravity.CENTER }.singleLine(), lp(72, WRAP, top = 4))
-                contentDescription = name
+                contentDescription = if (unknown) context.getString(R.string.unknown_face_about) else name
                 asButton()
                 setOnClickListener {
+                    if (unknown) { whoIs(p.row); return@setOnClickListener }
                     val person = Indexer.people.people().firstOrNull { it.id == p.person } ?: return@setOnClickListener
                     shell.pop() // the sheet
                     shell.push(PersonScreen(shell, person) { shell.refreshPeople() })
                 }
             }
         }, sideDp = 20), sheet.lp(MATCH, WRAP, top = 6))
+    }
+
+    /** The owner says whose face this is; the details open again and show it. */
+    private fun whoIs(row: Long) {
+        shell.pop() // the details
+        shell.pickPerson(PeopleStore.NOBODY) { to ->
+            val face = Indexer.people.face(row)
+            if (face.isEmpty()) return@pickPerson
+            Indexer.people.move(PeopleStore.NOBODY, face, to)
+            shell.refreshPeople()
+            shell.toast(R.string.moved)
+            showDetails()
+        }
     }
 
     override fun onInsets(top: Int, bottom: Int) {

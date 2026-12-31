@@ -129,8 +129,6 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         fillStart()
     }
 
-    private fun names(p: Person) = p.name.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-
     private fun fillStart() {
         start.removeAllViews()
         start.addView(context.chipRow(Filter.entries.filter { it != Filter.PLACES || (places?.located ?: 0) > 0 }.map { f ->
@@ -165,7 +163,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         suggested.chunked(4).forEach { four ->
             start.addView(LinearLayout(context).apply {
                 four.forEach { p ->
-                    val name = names(p).firstOrNull() ?: p.name
+                    val name = p.names.firstOrNull() ?: p.name
                     addView(context.column {
                         addView(face(p.cover), lp(MATCH, 88))
                         addView(context.label(name, 13).singleLine(), lp(WRAP, WRAP, top = 6))
@@ -204,7 +202,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
             Filter.PEOPLE -> {
                 val named = people.filter { it.name.isNotEmpty() }
                 if (named.isEmpty()) addView(context.secondary(context.getString(R.string.nobody_named), 15), lp(MATCH, WRAP, start = 20, end = 20))
-                named.forEach { option(names(it).firstOrNull() ?: it.name, it.cover) }
+                named.forEach { option(it.names.firstOrNull() ?: it.name, it.cover) }
             }
             Filter.DATES -> {
                 resources.getStringArray(R.array.date_ranges).forEach { option(it) }
@@ -235,7 +233,7 @@ class SearchScreen(private val shell: AppShell) : Screen(shell.context) {
         val index = index
         val search = index?.let {
             Search(
-                people.map { p -> Search.Someone(names(p), p.relation, p.ids) },
+                people.map { p -> Search.Someone(p.names, p.relation, p.ids) },
                 resources.getStringArray(R.array.relations).toList(),
                 it.screenshots, it.videos,
                 shell.favourites.newestFirst().toHashSet(),

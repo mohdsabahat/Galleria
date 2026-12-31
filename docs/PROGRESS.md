@@ -1,6 +1,6 @@
 # Progress
 
-**Updated:** 2026-12-28
+**Updated:** 2026-12-31
 
 ## Current state
 - `main` = M1, M2.1, M2.2, glass dock, Collections tab, videos in the grid, clean copy, approved M2–M6 screen designs (pushed to GitHub).
@@ -20,6 +20,11 @@
 Themed icon, copies of a video, the look of the copies list in the light theme, Developer mode > Load file.
 
 ## Next step
+**0.9.1 is approved and merged to main** (2026-12-31, D-98): debug and release build (2.7 MB). Checked on the phone in the test copy (debug): Unknown faces, assigning one to a new and to an existing person, the hint for a name in use, scrolling an album of 810 (1 janky frame of 2,776, 99% within 13 ms), no crash.
+Not checked: "Show faces" speed with many faces, sharpness of lists by eye, places newest first, order on a person's page across different days (only in SQL, on a backup), screen reader, light theme.
+Logo: "Dusk frame" (D-97); not yet seen on the phone's home screen. README and banner are in.
+Next: 0.10.0, the One dock viewer (D-96).
+
 **0.6.0 and 0.7.0 are approved and merged to main** (2026-12-28).
 Not checked: deleting and favouriting several, a pinch while choosing, the content of several clean copies, screen reader, large text, a day with only "This week in".
 **0.7.0** on `feature/0.7.0`: Clean up section with Large videos (D-85) is approved and committed. **Backup and restore (M6.1, D-86) is approved** and committed.
@@ -36,7 +41,7 @@ Not checked: tapping a face in photo details, the search filter sheets, recent-s
 Phone data backed up 2026-12-27 to `%USERPROFILE%\Galleria-backups\` (outside the repo; take `index.db` with its `-wal`, D-69).
 
 ## GitHub
-`main` pushed to github.com/mohdsabahat/Galleria; the build passes. No release yet: the signing secrets are not set (D-14).
+`main` pushed to github.com/mohdsabahat/Galleria; the build passes. Releases work (v0.9.0 is the latest, 2026-12-31).
 
 ## Not in the UI yet
 The handoff's "Later" list (hidden folder, subject lift, clean-up). The map is a plain grid with pins until M3.2.

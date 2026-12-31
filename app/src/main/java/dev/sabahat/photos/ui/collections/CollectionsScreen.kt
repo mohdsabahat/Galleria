@@ -142,7 +142,7 @@ class CollectionsScreen(private val shell: AppShell) : Screen(shell.context) {
         section(R.string.places) { shell.push(PlacesScreen(shell, list)) }
         body.addView(strip(list.take(FEW_PLACES).map { one ->
             val sub = context.countOf(one.ids.asList())
-            tile(one.name, sub, one.ids.last(), PLACE_DP, PLACE_DP) { shell.push(MixedListScreen(shell, one.name, sub, one.ids)) }
+            tile(one.name, sub, one.ids.first(), PLACE_DP, PLACE_DP) { shell.push(MixedListScreen(shell, one.name, sub, one.ids)) }
         }), body.lp(MATCH, WRAP))
     }
 

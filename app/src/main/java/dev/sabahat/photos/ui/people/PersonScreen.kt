@@ -1,7 +1,9 @@
 package dev.sabahat.photos.ui.people
 
 import android.content.Context
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -156,27 +158,7 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
         fill()
     }
 
-    /** Everybody else, named people first. */
-    private fun pickPerson() = shell.push(Sheet(shell, context.getString(R.string.move_to)) { sheet ->
-        fun line(face: FaceRef?, name: String, count: String, onPick: () -> Unit) = addView(context.row {
-            minimumHeight = dp(64)
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-            background = context.ripple(null, 0)
-            addView(ImageView(context).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(context.getColor(R.color.surface))
-                clipCircle()
-                if (face != null) FaceCrops.into(this, face) else { setImageResource(R.drawable.ic_people); scaleType = ImageView.ScaleType.CENTER }
-            }, lp(48, 48, end = 16))
-            addView(context.column { addView(context.label(name, 16)); addView(context.secondary(count)) }, lp(0, WRAP, 1f))
-            asButton()
-            setOnClickListener { shell.close(sheet); onPick() }
-        }, lp(MATCH, WRAP))
-        line(null, context.getString(R.string.new_person), context.getString(R.string.new_person_about)) { move(PeopleStore.NEW_PERSON) }
-        Indexer.people.people().filter { it.id != person.id }.sortedBy { it.name.isEmpty() }.forEach { p ->
-            line(p.cover, context.nameOf(p), resources.getQuantityString(R.plurals.photo_count, p.count, p.count)) { move(p.id) }
-        }
-    })
+    private fun pickPerson() = shell.pickPerson(person.id, ::move)
 
     /** "These look like the ones you moved": all chosen at first, tap one to leave it. */
     private fun offer(from: Int, target: Int, alike: List<PeopleStore.Seen>) = shell.push(Sheet(shell, context.getString(R.string.look_alike_title)) { sheet ->
@@ -226,6 +208,21 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
         }
         addView(field, lp(MATCH, WRAP, start = 20, end = 20))
         addView(context.secondary(context.getString(R.string.several_names)), lp(MATCH, WRAP, start = 20, end = 20, top = 6))
+        // The same name twice is allowed: two people can both be Sam.
+        val taken = Indexer.people.people().filter { it.id != person.id }.flatMap { it.names }.associateBy { it.lowercase() }
+        val same = context.label("", 14).apply { visibility = View.GONE; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        addView(same, lp(MATCH, WRAP, start = 20, end = 20, top = 6))
+        fun check() {
+            val name = Person.namesIn(field.text.toString()).firstNotNullOfOrNull { taken[it.lowercase()] }
+            same.visibility = if (name == null) View.GONE else View.VISIBLE
+            if (name != null) same.text = context.getString(R.string.same_name, name)
+        }
+        check()
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) = check()
+        })
         addView(context.sectionTitle(context.getString(R.string.relation_to_you)), lp(MATCH, WRAP, start = 20, end = 20, top = 20, bottom = 4))
         var relation = person.relation
         val chips = ArrayList<TextView>()
@@ -246,6 +243,28 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
         }, lp(MATCH, WRAP, start = 20, end = 20, top = 20))
     })
 }
+
+/** Whose face is it? Everybody but [except], named people first, or somebody new ([PeopleStore.NEW_PERSON]). */
+fun AppShell.pickPerson(except: Int, onPick: (Int) -> Unit) = push(Sheet(this, context.getString(R.string.move_to)) { sheet ->
+    fun line(face: FaceRef?, name: String, count: String, run: () -> Unit) = addView(context.row {
+        minimumHeight = dp(64)
+        setPadding(dp(20), dp(8), dp(20), dp(8))
+        background = context.ripple(null, 0)
+        addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(context.getColor(R.color.surface))
+            clipCircle()
+            if (face != null) FaceCrops.into(this, face) else { setImageResource(R.drawable.ic_people); scaleType = ImageView.ScaleType.CENTER }
+        }, lp(48, 48, end = 16))
+        addView(context.column { addView(context.label(name, 16)); addView(context.secondary(count)) }, lp(0, WRAP, 1f))
+        asButton()
+        setOnClickListener { close(sheet); run() }
+    }, lp(MATCH, WRAP))
+    line(null, context.getString(R.string.new_person), context.getString(R.string.new_person_about)) { onPick(PeopleStore.NEW_PERSON) }
+    Indexer.people.people().filter { it.id != except }.sortedBy { it.name.isEmpty() }.forEach { p ->
+        line(p.cover, context.nameOf(p), resources.getQuantityString(R.plurals.photo_count, p.count, p.count)) { onPick(p.id) }
+    }
+})
 
 /** Yes/no questions for uncertain matches only. An answer is remembered and never asked again. */
 class ReviewScreen(private val shell: AppShell, private val onChanged: () -> Unit) : Screen(shell.context) {

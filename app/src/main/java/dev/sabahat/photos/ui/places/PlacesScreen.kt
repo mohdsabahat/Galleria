@@ -63,7 +63,7 @@ class PlacesScreen(private val shell: AppShell, private val places: List<Place>)
     private fun select(p: Place) {
         selected = p
         map.selected = p
-        shell.loader.into(cardPhoto, p.ids.last(), dp(48))
+        shell.loader.into(cardPhoto, p.ids.first(), dp(48))
         cardName.text = p.name
         cardCount.text = listOf(p.town.around, context.countOf(p.ids.asList())).filter { it.isNotEmpty() }.joinToString(" · ")
         card.contentDescription = context.getString(R.string.name_and_count, p.name, context.countOf(p.ids.asList()))
@@ -115,7 +115,7 @@ class PlacesScreen(private val shell: AppShell, private val places: List<Place>)
         override fun onBindViewHolder(h: Holder, position: Int) {
             if (position == 0) return
             val p = places[position - 1]
-            shell.loader.into(h.photo!!, p.ids.last(), dp(120))
+            shell.loader.into(h.photo!!, p.ids.first(), dp(120))
             h.name!!.text = p.name
             h.count!!.text = context.countOf(p.ids.asList())
             h.itemView.contentDescription = context.getString(R.string.name_and_count, p.name, context.countOf(p.ids.asList()))

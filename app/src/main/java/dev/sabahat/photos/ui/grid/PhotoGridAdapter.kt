@@ -3,6 +3,7 @@ package dev.sabahat.photos.ui.grid
 import dev.sabahat.photos.R
 import dev.sabahat.photos.data.FaceCrops
 import dev.sabahat.photos.data.FaceRef
+import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.GridLayoutManager
@@ -28,6 +29,21 @@ class PhotoGridAdapter(
 
     /** Exact tile height, the same for every column, so grid positions can be computed. 0 = as high as wide. */
     var tileHeight = 0
+
+    /** Width of a picture in px. 0 = what the library uses now, which is small at many columns. */
+    var pictureSize = 0
+    private fun size() = if (pictureSize > 0) pictureSize else loader.sizePx
+
+    /** Have the pictures at these positions ready before they are scrolled to. */
+    fun preload(context: Context, positions: IntRange) {
+        val next = positions.mapNotNull { if (it in 0 until itemCount) idAt(it) else null }
+        val face = face
+        if (face == null) loader.setPreload(next, size())
+        else {
+            FaceCrops.prepare(context, next.mapNotNull(face))
+            loader.setPreload(next.filter { face(it) == null }, size())
+        }
+    }
 
     /** While choosing photos: the [SquareImageView.mark] of each. */
     var mark: ((id: Long) -> Int)? = null
@@ -136,14 +152,14 @@ class PhotoGridAdapter(
             return
         }
         loader.binds.incrementAndGet()
-        val bmp = loader.cached(id)
+        val bmp = loader.cached(id, size())
         if (bmp != null) {
             loader.memoryHits.incrementAndGet()
             v.setImageBitmap(bmp)
         } else {
             v.setImageBitmap(loader.cachedAnySize(id)) // a smaller picture beats a flat colour
             v.setBackgroundColor(loader.averageColor(id) ?: placeholder)
-            holder.task = loader.load(id) { b -> if (holder.id == id) v.setImageBitmap(b) }
+            holder.task = loader.load(id, size()) { b -> if (holder.id == id) v.setImageBitmap(b) }
         }
     }
 
