@@ -38,7 +38,11 @@ class HeaderOverlay(context: Context, private var title: String, onPhotos: Boole
     private var shades = IntArray(5)
     private val blend = ArgbEvaluator()
     private var fading: ValueAnimator? = null
-    private val heading = context.label(title, if (onBack == null) 24 else 20, bold = true).apply { typeface = Typeface.DEFAULT_BOLD; paint.isFakeBoldText = true } // some phones' fonts have no bold of their own.singleLine().apply { isAccessibilityHeading = true }
+    private val heading = context.label(title, if (onBack == null) 24 else 20, bold = true).singleLine().apply {
+        typeface = Typeface.DEFAULT_BOLD
+        paint.isFakeBoldText = true // some phones' fonts have no bold of their own
+        isAccessibilityHeading = true
+    }
     private val sub = context.label("", 13).singleLine().apply { visibility = View.GONE }
     private val done = context.iconButton(R.drawable.ic_close, context.getString(R.string.stop_choosing)) { onDone() }.apply { visibility = View.GONE }
 

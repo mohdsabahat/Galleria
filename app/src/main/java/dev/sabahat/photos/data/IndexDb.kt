@@ -179,8 +179,8 @@ class IndexDb(context: Context) : SQLiteOpenHelper(context, "index.db", null, 6)
 
     class Spot(val id: Long, val lat: Double, val lon: Double)
 
-    /** Every file with a position, oldest first, without the trash. */
-    fun located(): List<Spot> = spots("trashed = 0 AND lat IS NOT NULL ORDER BY taken, id")
+    /** Every file with a position, newest first, without the trash. */
+    fun located(): List<Spot> = spots("trashed = 0 AND lat IS NOT NULL ORDER BY taken DESC, id DESC")
 
     fun position(id: Long): Spot? = spots("id = $id AND lat IS NOT NULL").firstOrNull()
 

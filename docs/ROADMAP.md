@@ -74,10 +74,22 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - Polish (M7.1): large text, tablet layout, predictive back
 
 ## Next, in this order
-1. YuNet face finder (M4.4): done, 0.8.0
-2. Place names (D-80): done, 0.9.0
-3. "What's new" after an update, from the changelog (D-83)
-4. Lift a person out of a photo (D-81): first check the model's licence
+Approved by the owner on 2026-12-31. The design of the viewer, menus and logo is settled first.
+0. ☑ **Design** (`design/viewer-options.html`): "One dock", glass menus (D-96) and the "Dusk frame" logo (D-97)
+1. ☑ **0.9.1 fixes** (D-98). Approved, merged
+   - Faces that belong to nobody ("Not this person", or never grouped) show as "Unknown" in photo details; tap to assign one
+   - Newest first, from the top left, in people and places too (memories stay in story order)
+   - Load tiles ahead of scrolling in every list, not only in Library; faster "Show faces"
+   - Hint when a name is already used by somebody else (same names stay allowed)
+   - `HeaderOverlay`: a comment swallowed `.singleLine()` and the heading mark for screen readers
+   - README and the new logo went out with this version
+2. ☐ **0.10.0** New viewer look, glass menus and glass selection bar
+3. ☐ **0.11.0** Fast-scroll bar and a sort menu (newest, oldest, largest, smallest) in lists, not in Library; "only these people" in search
+4. ☐ **0.12.0** Hand-over mode; share with faces blurred
+5. ☐ Later: locked album (hidden completely, not blurred), hide a person
+6. ☐ "What's new" after an update, from the changelog (D-83)
+7. ☐ Lift a person out of a photo (D-81): first check the model's licence
+8. ☐ Promo kit in `tools/promo`, after 0.10.0 so it shows the final look; made-up photos only. **Must be easy to make new videos from**: one short text file per video (scenes, words, look, tall or wide), one command renders it. The same scenes give store pictures and the feature graphic. Message: light, fast, private
 
 ## Ideas (not approved; ask before building)
 - Monuments (owner asked): name the sight a photo was taken at, from its position and the monuments, mosques, forts and temples in GeoNames. Only for photos with a position
@@ -90,6 +102,9 @@ Every milestone must pass: <5 MB APK target, a11y (48 dp, labels, large text), l
 - Share with faces blurred
 - Galleria as the picker when another app asks for a photo, with search inside it
 - Access for AI agents and other apps: (a) Android intent or content provider "search", callable by automation apps; (b) Android AppFunctions (Android 16+), callable only by agents holding a restricted system permission; (c) an MCP server in Developer mode, off by default, read-only, with a token, reached from the PC by `adb forward`. Photos and names are private: nothing listens unless turned on
+
+- **Pseudo location tagging** (owner's idea, approved as a version of its own; the owner accepts that other apps can read the place): give new camera photos without a place an approximate one, from the phone's own rough position, only when the photo is minutes old. **Written into the photo's own metadata so it persists** (owner), and kept in the index too, marked as approximate in both. Off until turned on; the app's texts do not explain how the place is found (owner). To settle before building: Android asks before an app changes a camera photo (one question per batch, or the "manage media" access once); a place in the photo can be read by other apps with media location access and by whoever gets the original, so "Share without location" matters more; write to a copy first and never lose the original. First try the cheaper way: borrow the place of a located photo taken shortly before or after
+- Suggest photos to lock with an on-device NSFW model: only after the locked album exists
 
 Privacy and faces (researched 2026-12-27, in the order recommended):
 - Hand-over mode: pick photos, hand over the phone; only those can be swiped

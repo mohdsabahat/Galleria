@@ -99,11 +99,11 @@ class ThumbnailLoader(context: Context, @Volatile var sizePx: Int) {
     fun prime(id: Long) = run(Task(id, sizePx, 1, seq.incrementAndGet(), null))
 
     /** Replace the current preload window. Stale preloads are dropped. */
-    fun setPreload(ids: List<Long>) {
+    fun setPreload(ids: List<Long>, size: Int = sizePx) {
         queue.removeIf { if (it.priority == 1) { inFlightPreloads.remove(it.id); true } else false }
         for (id in ids) {
-            if (cached(id) == null && inFlightPreloads.add(id)) {
-                queue.add(Task(id, sizePx, 1, seq.incrementAndGet(), null))
+            if (cached(id, size) == null && inFlightPreloads.add(id)) {
+                queue.add(Task(id, size, 1, seq.incrementAndGet(), null))
             }
         }
     }

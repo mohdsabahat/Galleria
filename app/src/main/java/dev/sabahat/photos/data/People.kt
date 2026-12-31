@@ -10,8 +10,15 @@ import java.nio.ByteOrder
 /** Where a face is: the photo and the box as parts of the picture. */
 class FaceRef(val photo: Long, val x: Float, val y: Float, val w: Float, val h: Float)
 
-/** [name] is empty while unnamed; [ids] oldest first; [cover] is the face that stands for them. */
-class Person(val id: Int, var name: String, var relation: String?, val ids: LongArray, val cover: FaceRef?, val count: Int = ids.size)
+/** [name] is empty while unnamed; [ids] newest first; [cover] is the face that stands for them. */
+class Person(val id: Int, var name: String, var relation: String?, val ids: LongArray, val cover: FaceRef?, val count: Int = ids.size) {
+    /** All the names they go by. */
+    val names get() = namesIn(name)
+
+    companion object {
+        fun namesIn(text: String) = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    }
+}
 
 class PersonQuestion(val id: Long, val a: Int, val b: Int)
 
@@ -155,17 +162,21 @@ class PeopleStore(private val db: IndexDb) {
         write { d -> join.forEach { (row, person) -> d.execSQL("UPDATE faces SET person = $person WHERE rowid = $row") } }
     }
 
-    /** Somebody in one photo: their number, name (empty while unnamed) and face there. */
-    class InPhoto(val person: Int, val name: String, val face: FaceRef)
+    /** A face in one photo. [person] is 0 or less when it belongs to nobody; [name] is empty while unnamed; [row] is its place in the index. */
+    class InPhoto(val row: Long, val person: Int, val name: String, val face: FaceRef)
 
-    /** Who is in [photo], named people first. */
+    /** Everybody in [photo]: named people, then unnamed ones, then every face that belongs to nobody. */
     fun inPhoto(photo: Long): List<InPhoto> = db.readableDatabase.rawQuery(
-        "SELECT f.person, p.name, f.x, f.y, f.w, f.h FROM faces f LEFT JOIN people p ON p.id = f.person" +
-            " WHERE f.photo = $photo AND f.person > 0 ORDER BY f.px DESC", null,
+        "SELECT f.rowid, f.person, p.name, f.x, f.y, f.w, f.h FROM faces f LEFT JOIN people p ON p.id = f.person" +
+            " WHERE f.photo = $photo ORDER BY f.px DESC", null,
     ).use { c ->
-        val found = LinkedHashMap<Int, InPhoto>()
-        while (c.moveToNext()) found.getOrPut(c.getInt(0)) { InPhoto(c.getInt(0), c.getString(1) ?: "", FaceRef(photo, c.getFloat(2), c.getFloat(3), c.getFloat(4), c.getFloat(5))) }
-        found.values.sortedBy { it.name.isEmpty() }
+        val found = ArrayList<InPhoto>()
+        while (c.moveToNext()) {
+            val person = c.getInt(1)
+            if (person > 0 && found.any { it.person == person }) continue
+            found += InPhoto(c.getLong(0), person, c.getString(2) ?: "", FaceRef(photo, c.getFloat(3), c.getFloat(4), c.getFloat(5), c.getFloat(6)))
+        }
+        found.sortedBy { if (it.person <= 0) 2 else if (it.name.isEmpty()) 1 else 0 }
     }
 
     /** Everybody with a photo that is not in the trash, most photographed first. */
@@ -182,7 +193,7 @@ class PeopleStore(private val db: IndexDb) {
             "SELECT f.person, p.name, p.relation, f.photo, f.x, f.y, f.w, f.h," +
                 " CASE WHEN f.photo = p.cover_photo AND abs(f.x - p.cover_x) < 0.00001 THEN 1e9 ELSE f.px * f.score END FROM faces f" +
                 " JOIN photos ph ON ph.id = f.photo LEFT JOIN people p ON p.id = f.person" +
-                " WHERE f.person > 0 AND ph.trashed = 0 ORDER BY ph.taken, ph.id", null,
+                " WHERE f.person > 0 AND ph.trashed = 0 ORDER BY ph.taken DESC, ph.id DESC", null,
         ).use { c ->
             while (c.moveToNext()) {
                 val one = found.getOrPut(c.getInt(0)) { Found().apply { name = c.getString(1) ?: ""; relation = c.getString(2) } }
@@ -235,6 +246,9 @@ class PeopleStore(private val db: IndexDb) {
             while (c.moveToNext()) add(Seen(c.getLong(0), FaceRef(c.getLong(1), c.getFloat(2), c.getFloat(3), c.getFloat(4), c.getFloat(5)), look(c.getBlob(6))))
         }
     }
+
+    /** One face, by its place in the index. */
+    fun face(row: Long) = faces("rowid = $row")
 
     /** The faces of [person] in these photos. */
     fun facesIn(person: Int, photos: Collection<Long>) = faces("person = $person AND photo IN (${photos.joinToString(",")})")

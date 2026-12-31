@@ -1,10 +1,11 @@
-<!-- "Last row" (design/logo/b-last-row.svg): the photo grid, filled from the bottom, with one face in it.
-     A little smaller than the drawing, so that round icon masks do not touch the corners. -->
+<!-- "Dusk frame" (design/logo/h-dusk-frame.svg): a picture of sun and mountains whose frame bends into a G.
+     Smaller than the drawing, so that round icon masks do not touch it. Also the one-colour icon of Android 13+. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.92" android:scaleY="0.92">
-        <path android:fillColor="#F2F2F2" android:pathData="M49.1,28.9h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M66.7,28.9h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M31.5,46.5h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M66.7,46.5h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M31.5,64.1h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M49.1,64.1h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z M66.7,64.1h9.8a2.6,2.6 0 0 1 2.6,2.6v9.8a2.6,2.6 0 0 1 -2.6,2.6h-9.8a2.6,2.6 0 0 1 -2.6,-2.6v-9.8a2.6,2.6 0 0 1 2.6,-2.6z" />
-        <path android:fillColor="#FFB454" android:pathData="M46.5,54a7.5,7.5 0 1 1 15,0a7.5,7.5 0 1 1 -15,0z" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.8" android:scaleY="0.8">
+        <path android:strokeColor="#FFF8EC" android:strokeWidth="6.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M79,41V39a12,12 0 0 0 -12,-12H40a12,12 0 0 0 -12,12v30a12,12 0 0 0 12,12h28a12,12 0 0 0 12,-12V55H67" />
+        <path android:fillColor="#FFE3AE" android:pathData="M41,44a6,6 0 1 1 12,0a6,6 0 1 1 -12,0z" />
+        <path android:fillColor="#FFF8EC" android:strokeColor="#FFF8EC" android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M35.5,74L48,57.5l7.5,9l5,-5.5L72.5,74z" />
     </group>
 </vector>

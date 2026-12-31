@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Galleria viewer design</title>
+<meta name="claude:search" content="Interactive mock-up of the photo viewer of the Galleria Android app. Switch between three control layouts, try wide and tall photos, open the glass menu, choose photos in the library grid, and compare six logos of a sun, mountains and a hidden G. Monochrome with an amber accent.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#111,#f2f2f2);--soft:light-dark(#5e5e5e,#a8a8a8);--field:light-dark(#f2f2f2,#181818);--amber:#ffb454}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+section{padding:clamp(28px,5vw,64px) max(5vw,16px)}
+section>*{max-width:1080px;margin-inline:auto}
+.field{background:var(--field)}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 10px}h2{font-size:28px;line-height:1.15;margin:0 0 8px}h3{font-size:18px;margin:22px 0 4px}
+p{margin:0 0 12px;max-width:66ch}.soft{color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,370px);gap:clamp(24px,5vw,72px);align-items:center}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.seg button{min-height:44px;padding:0 18px;border:1px solid light-dark(#0003,#fff4);border-radius:22px;background:none;color:inherit;font:inherit;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.phone{position:relative;width:100%;max-width:360px;aspect-ratio:360/780;margin:auto;border-radius:44px;overflow:hidden;background:#000;color:#fff;box-shadow:0 0 0 9px #222,0 24px 60px #0006;font-size:13px;isolation:isolate}
+.phone button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.phone svg{display:block}.time{position:absolute;top:12px;left:28px;font-weight:600;z-index:5;pointer-events:none}
+.photo{position:absolute;inset:0;width:100%;height:100%}.photo.wide{inset:auto 0;top:33%;height:auto;aspect-ratio:4/3}
+.glass{background:#1c1c1c80;backdrop-filter:blur(14px) saturate(1.7) brightness(.72);-webkit-backdrop-filter:blur(14px) saturate(1.7) brightness(.72);box-shadow:inset 0 0 0 1px #ffffff2e,inset 0 1px 0 #ffffff4d,0 4px 14px #0005}
+.light .glass{background:#ffffffa6;color:#111;backdrop-filter:blur(14px) saturate(1.7);-webkit-backdrop-filter:blur(14px) saturate(1.7);box-shadow:inset 0 0 0 1px #fff9,0 4px 16px #0003}
+.top,.bottom{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;z-index:3}
+.top{top:42px}.bottom{bottom:24px}
+.knob{width:48px;height:48px;border-radius:50%;display:grid!important;place-items:center;flex:none}
+.big{width:60px;height:60px}
+.pill{border-radius:30px;display:flex;align-items:center}
+.title{text-align:left;line-height:1.25;padding:0 18px 0 2px}.title b{display:block;font-size:14.5px}
+.act{flex:1;height:60px;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px!important}
+.red{color:#ff8a7e!important}.light .red{color:#b3261e!important}
+.strip{position:absolute;left:0;right:0;bottom:98px;display:flex;justify-content:center;align-items:center;gap:2px;height:42px;z-index:2;overflow:hidden}
+.strip i{width:27px;height:36px;border-radius:5px;flex:none}.strip i.on{width:54px;height:42px;margin:0 9px;border-radius:7px}
+.now .strip{bottom:92px}.now .strip i{border-radius:0;width:36px;height:42px}.now .strip i.on{margin:0;outline:2px solid #fff;outline-offset:-2px;width:36px}
+.now .top{top:0;padding-top:38px;height:120px;align-items:flex-start;background:linear-gradient(#000e,#000c,#0000)}.now .bottom{bottom:16px;padding:0 4px}
+.now .shade{position:absolute;inset:auto 0 0;height:160px;background:linear-gradient(#0000,#000c)}
+.menu{position:absolute;z-index:6;width:236px;border-radius:24px;padding:8px 0;transition:transform .26s cubic-bezier(.2,1.1,.4,1),opacity .16s}
+.menu[hidden]{display:block;opacity:0;transform:scale(.3);pointer-events:none;visibility:hidden}
+.menu.tr{top:42px;right:14px;transform-origin:top right}.menu.br{bottom:94px;right:14px;transform-origin:bottom right}
+.menu button{display:flex;align-items:center;gap:14px;width:100%;min-height:44px;padding:0 18px;text-align:left;font-size:14.5px}
+.menu hr{border:0;border-top:1px solid #ffffff2e;margin:6px 18px}.light .menu hr{border-color:#0002}
+.grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;align-content:end}
+.grid button{aspect-ratio:1;position:relative}.grid button[aria-pressed=true]::after{content:"";position:absolute;inset:0;border:3px solid var(--amber);background:#0005}
+.head{position:absolute;inset:0 0 auto;padding:42px 18px 34px;background:linear-gradient(#000b,#0009,#0000);font-size:15px;font-weight:700;line-height:1.25;z-index:2;pointer-events:none}.head b{display:block;font-size:24px}
+ul{list-style:none;padding:0;margin:8px 0}li{padding:9px 0;border-bottom:1px solid light-dark(#0002,#fff2)}
+.logos{display:flex;flex-wrap:wrap;gap:36px;margin-top:20px}.logos figure{margin:0}.logos div{display:flex;align-items:end;gap:14px}.logos svg{flex:none}figcaption{margin-top:12px;max-width:34ch}
+.icons{display:flex;flex-wrap:wrap;gap:20px;margin-top:14px}
+@media(prefers-reduced-motion:reduce){.menu{transition:none}}
+</style></head><body>
+<section><div class="two">
+<div>
+<h1>One dock, everywhere</h1>
+<p>The glass dock already belongs to Galleria. In the viewer it stays where it is and only its buttons change. Tap the ••• button in the phone.</p>
+<h3>Controls</h3><div class="seg" id="layout"></div>
+<h3>Photo</h3><div class="seg" id="kind"></div>
+<p id="about" class="soft" aria-live="polite"></p>
+</div>
+<div class="phone" id="viewer"></div>
+</div></section>
+<section class="field"><div class="two">
+<div>
+<h2>Choosing photos gets the same glass</h2>
+<p>Today this bar is solid, and More opens a solid sheet. Both become glass, and the menu grows out of the button you tapped.</p>
+<div class="seg" id="theme"></div>
+<ul>
+<li><b>Glass:</b> dock, selection bar, viewer controls and every short menu, including sort</li>
+<li><b>Solid:</b> long sheets such as details, names and passwords, where text must be easy to read</li>
+<li><b>Shadow only:</b> the Library heading, because glass there would be redrawn on every frame of scrolling</li>
+<li><b>Android 10 to 12:</b> solid everywhere, as the dock is now</li>
+</ul></div>
+<div class="phone" id="library"></div>
+</div></section>
+<section><h2>The logo</h2>
+<p>New: 4 to 6 mix the frame of 3 with the dusk colours of 2. The frame bends into a G around the sun and mountains.</p>
+<div class="logos" id="logos"></div>
+<h2 style="margin-top:48px">Icons</h2>
+<p>Read from the app itself: one set, one line thickness, rounded ends.</p>
+<div class="icons" id="icons"></div>
+<p class="soft" style="margin-top:28px">Sample pictures and places. Browser glass is an approximation; the app also bends light at the edges.</p>
+</section>
+<script>
+{
+const I={"share": "<path d=\"M12,15v-11.5 M8,7.2l4,-3.9l4,3.9 M7,10.5h-1.5v10h13v-10h-1.5\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "heart": "<path d=\"M12,20c-5.5,-4 -8.5,-7 -8.5,-10.6a4.6,4.6 0 0 1 8.5,-2.5a4.6,4.6 0 0 1 8.5,2.5c0,3.6 -3,6.6 -8.5,10.6z\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "info": "<path d=\"M3.5,12a8.5,8.5 0 1 0 17,0a8.5,8.5 0 1 0 -17,0 M12,11v5.5 M12,7.6v0.1\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "edit": "<path d=\"M4.5,19.5l1,-4l10.7,-10.7a1.6,1.6 0 0 1 2.3,0l0.7,0.7a1.6,1.6 0 0 1 0,2.3l-10.7,10.7z M14.3,6.7l3,3\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "delete": "<path d=\"M4.5,6.5h15 M9.5,6.5v-2.5h5v2.5 M6.5,6.5l0.8,13.5h9.4l0.8,-13.5 M10.3,10.5v5.5 M13.7,10.5v5.5\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "more": "<path d=\"M5.5,12v0.01 M12,12v0.01 M18.5,12v0.01\" stroke=\"currentColor\" stroke-width=\"2.4\"/>", "back": "<path d=\"M19.5,12h-15 M11,5.5l-6.5,6.5l6.5,6.5\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "open": "<path d=\"M13.5,4.5h6v6 M19.5,4.5l-8.5,8.5 M9.5,5.5h-5v14h14v-5\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "wallpaper": "<path d=\"M4,9v-5h5 M15,4h5v5 M20,15v5h-5 M9,20h-5v-5 M7,16l3.2,-4l2.4,2.8l1.6,-1.8l2.8,3z\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "print": "<path d=\"M7.5,8.5v-5h9v5 M7.5,16.5h-3.5v-8h16v8h-3.5 M7.5,13.5h9v7h-9z\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "shield": "<path d=\"M12,3l7.5,2.8v5.4c0,4.6 -3,8 -7.5,9.8c-4.5,-1.8 -7.5,-5.2 -7.5,-9.8v-5.4z M12,8v4.5 M12,15.8v0.1\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "location_off": "<path d=\"M7,6.2a6.7,6.7 0 0 1 11.7,4.3c0,1.6 -0.6,3.2 -1.7,5 M14.9,17.8l-2.9,3.4c-4.5,-4.7 -6.7,-8 -6.7,-11 M4,4l16,16\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "calendar": "<path d=\"M4,6h16v14h-16z M4,10.5h16 M8.5,3.5v4 M15.5,3.5v4\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "pin": "<path d=\"M9,4h6l-0.7,6l3.2,3.5h-11l3.2,-3.5z M12,13.5v6.5\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "library": "<path d=\"M6,4h12a2.5,2.5 0 0 1 2.5,2.5v11a2.5,2.5 0 0 1 -2.5,2.5h-12a2.5,2.5 0 0 1 -2.5,-2.5v-11a2.5,2.5 0 0 1 2.5,-2.5z M4,16.5l4.5,-4.5l4,4l2.5,-2.5l5,5 M14.2,8.6a1.2,1.2 0 1 0 2.4,0a1.2,1.2 0 1 0 -2.4,0\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "collections": "<path d=\"M6,10.5h12a2.5,2.5 0 0 1 2.5,2.5v5a2.5,2.5 0 0 1 -2.5,2.5h-12a2.5,2.5 0 0 1 -2.5,-2.5v-5a2.5,2.5 0 0 1 2.5,-2.5z M5.5,7h13 M7.5,3.5h9\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "people": "<path d=\"M5.8,8a3.2,3.2 0 1 0 6.4,0a3.2,3.2 0 1 0 -6.4,0 M3,19.5c0,-3.6 2.4,-5.5 6,-5.5s6,1.9 6,5.5 M15.5,5a3.1,3.1 0 0 1 0,6 M17.6,14.4c2.2,0.7 3.4,2.5 3.4,5.1\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "search": "<path d=\"M4.5,10.8a6.3,6.3 0 1 0 12.6,0a6.3,6.3 0 1 0 -12.6,0 M15.5,15.5l4.5,4.5\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "face": "<path d=\"M3.5,8V5.5a2,2 0 0 1 2,-2H8 M16,3.5h2.500a2,2 0 0 1 2,2V8 M20.5,16v2.500a2,2 0 0 1 -2,2H16 M8,20.500H5.500a2,2 0 0 1 -2,-2V16 M9,10v0.5 M15,10v0.5 M8.5,14.5c2,2 5,2 7,0\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "places": "<path d=\"M12,21c-4.5,-4.6 -6.7,-8 -6.7,-11a6.7,6.7 0 0 1 13.4,0c0,3 -2.2,6.4 -6.7,11z M9.6,10a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "copies": "<path d=\"M8.5,8.5h11.5v11.5h-11.5z M5.5,15.5h-1.5v-11.5h11.5v1.5\" stroke=\"currentColor\" stroke-width=\"1.7\"/>", "restore": "<path d=\"M4,5v4.5h4.5 M4.6,9.5a8,8 0 1 1 -0.6,4\" stroke=\"currentColor\" stroke-width=\"1.7\"/>"};
+const ic=(n,s=23)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const $=i=>document.getElementById(i);
+const scene=(cls,vb)=>`<svg class="photo ${cls}" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Sample photo: a domed gate at sunset"><defs><linearGradient id="s${cls}" x2="0" y2="1"><stop stop-color="#4f7fb0"/><stop offset=".5" stop-color="#f3b884"/><stop offset="1" stop-color="#e8794d"/></linearGradient></defs><rect x="-300" y="-300" width="1000" height="1100" fill="url(#s${cls})"/><circle cx="285" cy="150" r="30" fill="#fff1cf"/><path d="M-300 250l120-60 110 45 130-75 120 70 140-50 180 70v400h-800z" fill="#b8624f"/><path d="M90 420V210h30v-40h20v-22c0-36 32-46 60-72 28 26 60 36 60 72v22h20v40h30v210z" fill="#7a3a3a"/><path d="M200 76c28 26 60 36 60 72v22h20v40h30v210H200z" fill="#5f2c33"/><path d="M160 420V270c0-30 24-38 40-56 16 18 40 26 40 56v150z" fill="#f6c98d"/><path d="M200 214c16 18 40 26 40 56v150h-14V276c0-28-18-38-26-50z" fill="#d99a62"/><path d="M200 76V54" stroke="#ffd98f" stroke-width="4"/><rect x="-300" y="400" width="1000" height="500" fill="#43232b"/><path d="M160 400h80l50 400H110z" fill="#8a4a41"/></svg>`;
+const tones=['#f6a04d,#c7502f','#7fb4d9,#2f5f8f','#d9c7a3,#8d6b45','#5f8f6b,#27493a','#e88f9a,#8c3b57','#34455f,#121a2b','#f3d38a,#d98a3d','#9fc7c2,#3f7377'];
+const tone=i=>`background:linear-gradient(160deg,${tones[(i*5+(i>>2))%8]})`;
+const strip=()=>`<div class="strip">${Array.from({length:13},(_,i)=>`<i class="${i==6?'on':''}" style="${tone(i)}"></i>`).join('')}</div>`;
+const act=(n,t,c='')=>`<button class="act ${c}">${ic(n)}${t}</button>`;
+const knob=(n,t,c='',id='')=>`<button class="knob glass ${c}" aria-label="${t}" ${id}>${ic(n)}</button>`;
+const menu=(items,pos)=>`<div class="menu glass ${pos}" hidden>${items.map(x=>x?`<button>${ic(x[0],21)}${x[1]}</button>`:'<hr>').join('')}</div>`;
+const more=(extra=[])=>menu([...extra,['open','Open with'],['shield','Privacy check'],['location_off','Share without location'],0,['wallpaper','Set as wallpaper'],['print','Print'],['pin','Pin an app']],'tr');
+const L={
+dock:['One dock (chosen)','Our own version: a wide pill and one round button, top and bottom, the same shape as the dock in Library. Names stay under the icons, and Delete sits alone so it is not hit by mistake.',()=>`
+ <div class="top"><div class="pill glass"><button class="knob" aria-label="Back">${ic('back')}</button><div class="title"><b>Jaipur, Amer</b>Saturday 10:33</div></div>${knob('more','More','','data-m')}</div>${strip()}
+ <div class="bottom"><div class="pill glass" style="flex:1">${act('share','Share')+act('heart','Favourite')+act('info','Details')+act('edit','Edit')}</div>${knob('delete','Delete','big red')}</div>${more()}`],
+apple:['Like Apple','Close to your screenshot: three groups below, a centred title and no names under the icons. Clean, but it looks like an iPhone app, and icons without names are harder to learn.',()=>`
+ <div class="top">${knob('back','Back')}<div class="pill glass" style="height:48px"><div class="title" style="text-align:center;padding:0 20px"><b>Jaipur, Amer</b>Saturday 10:33</div></div>${knob('more','More','','data-m')}</div>${strip()}
+ <div class="bottom">${knob('share','Share')}<div class="pill glass">${['heart','info','edit'].map((n,i)=>`<button class="knob" style="width:58px" aria-label="${['Favourite','Details','Edit'][i]}">${ic(n)}</button>`).join('')}</div>${knob('delete','Delete')}</div>${more()}`],
+now:['Today','What the app has now: dark bands, five buttons in a row, and the other actions at the end of the details sheet.',()=>`
+ <div class="top"><button class="knob" aria-label="Back">${ic('back')}</button><div class="title" style="flex:1;padding-top:4px"><b style="font-size:20px">28 Dec 2026</b>10:33</div><button class="knob" aria-label="Details">${ic('info')}</button></div><div class="shade"></div>${strip()}
+ <div class="bottom">${act('share','Share')+act('heart','Favourite')+act('edit','Edit in')+act('open','Open with')+act('delete','Delete','red')}</div>`]};
+let layout='dock',kind='tall',theme='dark';
+const seg=(id,opts,get,set)=>{const el=$(id);const draw=()=>{el.innerHTML=opts.map(([k,t])=>`<button data-k="${k}" aria-pressed="${k==get()}">${t}</button>`).join('')};draw();el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;set(b.dataset.k);draw();el.querySelector(`[data-k=${b.dataset.k}]`).focus()})};
+const viewer=()=>{$('viewer').className='phone '+layout;$('viewer').innerHTML='<div class="time">12:01</div>'+(kind=='wide'?scene('wide','0 60 400 300'):scene('tall','20 -200 360 780'))+L[layout][2]();$('about').textContent=L[layout][1]};
+const chosen=new Set([10,11,13]);
+const library=()=>{const p=$('library');p.className='phone '+theme;p.innerHTML=`<div class="time">12:01</div><div class="grid">${Array.from({length:21},(_,i)=>`<button data-i="${i}" aria-label="Photo ${i+1}" aria-pressed="${chosen.has(i)}" style="${tone(i+3)}"></button>`).join('')}</div><div class="head"><b>${chosen.size} selected</b>${(chosen.size*4.1).toFixed(1)} MB</div>
+ <div class="bottom" style="padding:0 16px"><div class="pill glass" style="flex:1">${act('share','Share')+act('heart','Favourite')+act('delete','Delete','red')}<button class="act" data-m>${ic('more')}More</button></div></div>${menu([['location_off','Share without location'],['calendar','Select whole day']],'br')}`};
+const wire=p=>p.addEventListener('click',e=>{const m=p.querySelector('.menu');if(!m)return;if(e.target.closest('[data-m]'))m.hidden=!m.hidden;else m.hidden=true});
+seg('layout',Object.entries(L).map(([k,v])=>[k,v[0]]),()=>layout,k=>{layout=k;viewer()});
+seg('kind',[['tall','Tall'],['wide','Wide']],()=>kind,k=>{kind=k;viewer()});
+seg('theme',[['dark','Dark theme'],['light','Light theme']],()=>theme,k=>{theme=k;library()});
+viewer();library();wire($('viewer'));wire($('library'));
+$('library').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;chosen.has(i)?chosen.delete(i):chosen.add(i);b.setAttribute('aria-pressed',chosen.has(i));$('library').querySelector('.head').innerHTML=`<b>${chosen.size} selected</b>${(chosen.size*4.1).toFixed(1)} MB`});
+const G=[["4: Dusk frame (chosen)", "<defs><linearGradient id=\"ma\" x2=\"0\" y2=\"1\"><stop stop-color=\"#2B4C7E\"/><stop offset=\"1\" stop-color=\"#E07E55\"/></linearGradient></defs><rect width=\"108\" height=\"108\" fill=\"url(#ma)\"/><path d=\"M79 41V39a12 12 0 0 0-12-12H40a12 12 0 0 0-12 12v30a12 12 0 0 0 12 12h28a12 12 0 0 0 12-12V55H67\" fill=\"none\" stroke=\"#FFF8EC\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"47\" cy=\"44\" r=\"6\" fill=\"#FFE3AE\"/><path d=\"M35.5 74L48 57.5l7.500 9 5-5.500L72.500 74z\" fill=\"#FFF8EC\" stroke=\"#FFF8EC\" stroke-width=\"2\" stroke-linejoin=\"round\"/>"], ["5: Dusk frame, dark hills", "<defs><linearGradient id=\"mb\" x2=\"0\" y2=\"1\"><stop stop-color=\"#2B4C7E\"/><stop offset=\"1\" stop-color=\"#F2A36B\"/></linearGradient></defs><rect width=\"108\" height=\"108\" fill=\"url(#mb)\"/><path d=\"M79 41V39a12 12 0 0 0-12-12H40a12 12 0 0 0-12 12v30a12 12 0 0 0 12 12h28a12 12 0 0 0 12-12V55H67\" fill=\"none\" stroke=\"#FFF8EC\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"47\" cy=\"44\" r=\"6\" fill=\"#FFE3AE\"/><path d=\"M35.5 74L48 57.5l7.500 9 5-5.500L72.500 74z\" fill=\"#0D1220\" stroke=\"#0D1220\" stroke-width=\"2\" stroke-linejoin=\"round\"/>"], ["6: Dusk line", "<defs><linearGradient id=\"mc\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"24\" x2=\"0\" y2=\"84\"><stop stop-color=\"#6FA0DC\"/><stop offset=\"1\" stop-color=\"#F7A76C\"/></linearGradient></defs><rect width=\"108\" height=\"108\" fill=\"#0D1220\"/><path d=\"M79 41V39a12 12 0 0 0-12-12H40a12 12 0 0 0-12 12v30a12 12 0 0 0 12 12h28a12 12 0 0 0 12-12V55H67\" fill=\"none\" stroke=\"url(#mc)\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"47\" cy=\"44\" r=\"6\" fill=\"#FFE3AE\"/><path d=\"M35.5 74L48 57.5l7.500 9 5-5.500L72.500 74z\" fill=\"#F7A76C\" stroke=\"#F7A76C\" stroke-width=\"2\" stroke-linejoin=\"round\"/>"], ["1: Sunrise", "<defs><linearGradient id=\"la\" x2=\"0\" y2=\"1\"><stop stop-color=\"#FFD08A\"/><stop offset=\"1\" stop-color=\"#F2794B\"/></linearGradient></defs><rect width=\"108\" height=\"108\" fill=\"url(#la)\"/><circle cx=\"54\" cy=\"47\" r=\"8\" fill=\"#FFF6DF\"/><path d=\"M69.500,31.500 A22,22 0 1 0 76,47 H62\" fill=\"none\" stroke=\"#0B0B0B\" stroke-width=\"9.500\"/><path d=\"M0 108V86l24-19 14 11 16-17 19 19 14-12 21 18v22z\" fill=\"#0B0B0B\"/>"], ["2: Dusk", "<defs><linearGradient id=\"lb\" x2=\"0\" y2=\"1\"><stop stop-color=\"#2B4C7E\"/><stop offset=\"1\" stop-color=\"#F2A36B\"/></linearGradient></defs><rect width=\"108\" height=\"108\" fill=\"url(#lb)\"/><circle cx=\"54\" cy=\"47\" r=\"8\" fill=\"#FFE3AE\"/><path d=\"M69.500,31.500 A22,22 0 1 0 76,47 H62\" fill=\"none\" stroke=\"#0D1220\" stroke-width=\"9.500\"/><path d=\"M0 108V86l24-19 14 11 16-17 19 19 14-12 21 18v22z\" fill=\"#0D1220\"/>"], ["3: Picture frame", "<rect width=\"108\" height=\"108\" fill=\"#0B0B0B\"/><path d=\"M79 41V39a12 12 0 0 0-12-12H40a12 12 0 0 0-12 12v30a12 12 0 0 0 12 12h28a12 12 0 0 0 12-12V55H67\" fill=\"none\" stroke=\"#F2F2F2\" stroke-width=\"6.500\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"47\" cy=\"44\" r=\"6\" fill=\"#FFB454\"/><path d=\"M35.500 74L48 57.500l7.500 9 5-5.500L72.500 74z\" fill=\"#F2F2F2\" stroke=\"#F2F2F2\" stroke-width=\"2\" stroke-linejoin=\"round\"/>"]];
+$('logos').innerHTML=G.map(([n,d])=>`<figure><div>${[[112,56],[72,18],[44,22]].map(([w,r])=>`<svg width="${w}" height="${w}" viewBox="0 0 108 108" style="border-radius:${r}px" role="img" aria-label="${n} logo">${d}</svg>`).join('')}</div><figcaption><b>${n}</b></figcaption></figure>`).join('');
+$('icons').innerHTML=Object.keys(I).map(n=>ic(n,30)).join('');
+}
+</script></body></html>

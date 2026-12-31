@@ -82,6 +82,8 @@ open class PhotoListScreen(protected val shell: AppShell, title: String, subtitl
     }
 }
 
+private const val PRELOAD_ROWS = 6
+
 /** The plain 3-column (more on wide screens) photo grid used outside the library. */
 fun photoGrid(shell: AppShell): RecyclerView {
     val c = shell.context
@@ -92,6 +94,16 @@ fun photoGrid(shell: AppShell): RecyclerView {
         clipToPadding = false
         itemAnimator = null
         setHasFixedSize(true)
+        addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) { // dy is 0 after the first layout
+                val lm = rv.layoutManager as GridLayoutManager
+                val first = lm.findFirstVisibleItemPosition()
+                val last = lm.findLastVisibleItemPosition()
+                if (first < 0) return
+                val window = span * PRELOAD_ROWS
+                (rv.adapter as? PhotoGridAdapter)?.preload(c, if (dy >= 0) (last + 1)..(last + window) else (first - window) until first)
+            }
+        })
         addItemDecoration(object : RecyclerView.ItemDecoration() {
             override fun getItemOffsets(out: Rect, v: View, p: RecyclerView, s: RecyclerView.State) {
                 val col = p.getChildAdapterPosition(v) % span
@@ -108,6 +120,7 @@ fun RecyclerView.showPhotos(
     val ids = all.filterNot(shell::isTrashed).toLongArray()
     lateinit var photos: PhotoGridAdapter
     photos = PhotoGridAdapter(ids, shell.loader, context.getColor(R.color.surface)) { if (!tap(ids[it])) shell.openViewer(ids, it, photos.tiles(this), outline = outline) }
+    photos.pictureSize = resources.displayMetrics.widthPixels / (layoutManager as GridLayoutManager).spanCount
     photos.face = tileFace
     photos.note = note
     if (note != null) photos.describe = { context.getString(R.string.name_and_count, context.getString(if (ids[it] in Videos) R.string.video_number else R.string.photo_number, it + 1), note(ids[it])) }

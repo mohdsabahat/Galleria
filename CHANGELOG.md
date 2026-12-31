@@ -2,6 +2,14 @@
 
 One section per version, newest first, written for the people who use the app. The section of a version becomes the text of its GitHub release, so keep the `## x.y.z (date)` headings and plain `-` lists.
 
+## 0.9.1 (2026-12-31)
+- New app icon: sun and mountains at dusk, in a frame that bends into a G
+- Faces that belong to nobody, also after "Not this person", show as "Unknown" in photo details. Tap one to say who it is
+- People and places show the newest photos first, like albums
+- Albums, people, places and search results load ahead while you scroll, and look sharp whatever the zoom of the Library
+- "Show faces" is faster
+- A hint when you give someone a name that is already in use
+
 ## 0.9.0 (2026-12-28)
 - Places are real now: photos that know where they were taken are grouped by town, in Collections and on the Places page
 - Search by place: a town, part of a town, state or country, together with people, dates and types ("Sam in Goa last year", "Delhi not videos")

@@ -26,6 +26,8 @@
     <string name="filter_chip">"%1$s  %2$d"</string>
     <string name="name">Name</string>
     <string name="unnamed">Unnamed</string>
+    <string name="unknown_face">Unknown</string>
+    <string name="unknown_face_about">Unknown face. Tap to say who it is</string>
     <string name="use_as_cover">Use as cover</string>
     <string name="cover_changed">Cover changed</string>
     <string name="not_this_person">Not this person</string>
@@ -54,6 +56,7 @@
         <item quantity="one">%d question left</item>
         <item quantity="other">%d questions left</item>
     </plurals>
+    <string name="same_name">You already have a %1$s. That is fine: search will show both.</string>
     <string name="several_names">Several names? Separate them with commas.</string>
     <string name="relation_to_you">Relation to you</string>
     <string name="save">Save</string>
