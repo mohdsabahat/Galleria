@@ -122,6 +122,7 @@ class MainActivity : Activity() {
         val s = AppShell(this, photos, loader) { GalleryView(it, span, stress, pinchDemo) }
         shell = s
         setContentView(s)
+        if (intent.action == Intent.ACTION_MAIN) s.postDelayed({ if (!isDestroyed) s.suggestUpdate() }, 2500) // after the first pictures
         if (intent.getBooleanExtra("zoomdemo", false)) s.postDelayed({ ZoomDemo(s).run() }, 1000)
     }
 

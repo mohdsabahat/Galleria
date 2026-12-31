@@ -25,7 +25,9 @@ Not checked: "Show faces" speed with many faces, sharpness of lists by eye, plac
 Logo: "Dusk frame" (D-97); not yet seen on the phone's home screen. README and banner are in.
 **0.10.0 is approved and merged to main** (2026-12-31, D-99). Checked in the test copy: places of all controls (same as the dock), menu, details, swiping, strip, hiding, drag to close, video, choosing photos and its menu, the viewer in the trash, people search; no crash.
 Not checked: light theme, large text, solid look before Android 13, screen reader, pinned apps in the menu, a photo with a place in the pill, sending from the menu.
-Next: 0.10.1, better matching of faces (D-100).
+**0.10.1 is approved and merged to main** (2026-12-31, D-102, D-103). Checked in the test copy with 2,646 real faces: a round of questions (8 + 3 faces moved, left-out faces and "no" remembered, 37 more joined by themselves), the cross, the menu, Unknown faces (scrolling: 1 janky frame of 1,814), groups joining by themselves while those placed by hand or told apart stay, matching again (5 s; all 17 corrections and the names hold), the update question, asking again after 14 days and the suggestion with an old version number; no crash.
+Not checked: how right the 37 are, matching again on the whole library, light theme, large text, screen reader.
+Next: promo kit in `tools/promo`.
 
 **0.6.0 and 0.7.0 are approved and merged to main** (2026-12-28).
 Not checked: deleting and favouriting several, a pinch while choosing, the content of several clean copies, screen reader, large text, a day with only "This week in".

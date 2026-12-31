@@ -38,9 +38,17 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
     private val questions: View
     private val questionCount = context.label("", 15, bold = true)
     private val questionAbout = context.secondary("")
+    private val questionEnd = context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary))
+    private val questionAway = context.iconButton(R.drawable.ic_close, context.getString(R.string.later), context.getColor(R.color.text_secondary)) {
+        putAway(shell, PUT_AWAY_MS)
+        shell.toast(R.string.questions_later)
+        fill()
+    }
+    private var asking = false // there are questions, even while the card is put away
     private var missing = false // a model is not there: an update brought a new one, or it was deleted
     private val switch: View
     private val find: View
+    private val more: View
     private var bubbles = shell.prefs.getBoolean("people_bubbles", true)
 
     init {
@@ -54,6 +62,9 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
             fill()
         }
         find = header.addAction(R.drawable.ic_search, context.getString(R.string.find_person)) { shell.push(PeopleSearch(shell) { fill() }) }
+        lateinit var more: View
+        more = header.addAction(R.drawable.ic_more, context.getString(R.string.more)) { openMenu(more) }
+        this.more = more
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
         questions = questionCard()
         addView(questions, fp(MATCH, WRAP, start = 16, end = 16))
@@ -72,7 +83,7 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         if (!shell.prefs.getBoolean(PREF_GROUPING, false)) { show(false, emptyList(), 0); return }
         reader.execute {
             val people = Indexer.people.people()
-            val questions = Indexer.people.questions().size
+            val questions = Indexer.people.round().size
             post { if (asked == latest) show(true, people, questions) }
         }
     }
@@ -86,10 +97,15 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         find.visibility = if (on && people.isNotEmpty()) View.VISIBLE else View.GONE
         map.visibility = if (on && bubbles) View.VISIBLE else View.GONE
         scroll.visibility = if (on && bubbles) View.GONE else View.VISIBLE
+        more.visibility = if (on) View.VISIBLE else View.GONE
+        asking = questionsLeft > 0
+        val away = System.currentTimeMillis() < shell.prefs.getLong(PREF_QUESTIONS_FROM, 0)
         missing = on && !FaceModel.ready(context)
         questionCount.text = if (missing) context.getString(R.string.better_faces) else resources.getQuantityString(R.plurals.quick_questions, questionsLeft, questionsLeft)
-        questionAbout.setText(if (missing) R.string.better_faces_about else R.string.same_person_question)
-        questions.visibility = if (missing || on && questionsLeft > 0) View.VISIBLE else View.GONE
+        questionAbout.setText(if (missing) R.string.better_faces_about else R.string.quick_questions_about)
+        questions.visibility = if (missing || on && asking && !away) View.VISIBLE else View.GONE
+        questionEnd.visibility = if (missing) View.VISIBLE else View.GONE
+        questionAway.visibility = if (missing) View.GONE else View.VISIBLE
         placeInsets()
         header.setSubtitle(if (people.isEmpty()) "" else resources.getQuantityString(R.plurals.people_count, people.size, people.size))
         if (!on) { fillOptIn(); return }
@@ -111,21 +127,39 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
     /** Floats over the bubbles and cards. */
     private fun questionCard() = context.row {
         background = context.ripple(context.rounded(context.getColor(R.color.surface), 16), 16)
-        setPadding(dp(16), dp(10), dp(12), dp(10))
+        setPadding(dp(16), dp(10), dp(8), dp(10))
         minimumHeight = dp(64)
         addView(context.column {
             addView(questionCount)
             addView(questionAbout)
         }, lp(0, WRAP, 1f))
-        addView(context.icon(R.drawable.ic_chevron, context.getColor(R.color.text_secondary)))
+        addView(questionEnd)
+        addView(questionAway, lp(48, 48))
         asButton()
         setOnClickListener {
-            if (!missing) { shell.push(ReviewScreen(shell) { fill() }); return@setOnClickListener }
+            if (!missing) { review(); return@setOnClickListener }
             isEnabled = false
             questionAbout.setText(R.string.downloading)
             shell.downloadModels { isEnabled = true; fill() }
         }
     }
+
+    private fun review() = shell.push(ReviewScreen(shell) { fill() })
+
+    private fun openMenu(button: View) = shell.push(GlassMenu(shell, button, listOfNotNull(
+        MenuItem(R.drawable.ic_check, context.getString(R.string.quick_questions_menu), run = ::review).takeIf { asking && !missing },
+        MenuItem(R.drawable.ic_face, context.getString(R.string.unknown_faces)) { shell.push(UnknownScreen(shell) { fill() }) },
+        MenuItem(R.drawable.ic_restore, context.getString(R.string.match_again), run = ::matchAgain).takeIf { !missing },
+    ), context.isNight))
+
+    private fun matchAgain() = shell.push(Sheet(shell, context.getString(R.string.match_again)) { sheet ->
+        addView(context.secondary(context.getString(R.string.match_again_about), 15), lp(MATCH, WRAP, start = 20, end = 20))
+        addView(context.button(context.getString(R.string.start)) {
+            shell.close(sheet)
+            shell.toast(if (Indexer.paused) R.string.match_paused else R.string.match_started)
+            reader.execute { Indexer.matchAgain() }
+        }, lp(MATCH, WRAP, start = 20, end = 20, top = 20))
+    })
 
     private fun open(p: Person) = shell.push(PersonScreen(shell, p) { fill() })
 
@@ -202,7 +236,14 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
     }
 
     companion object {
-        private val reader = Executors.newSingleThreadExecutor()
+        /** Reading and changing people, one thing after the other, off the main thread. */
+        val reader = Executors.newSingleThreadExecutor()
+        private const val PREF_QUESTIONS_FROM = "questions_from"
+        private const val PUT_AWAY_MS = 3 * 24 * 3600_000L
+        const val AFTER_ROUND_MS = 20 * 3600_000L
+
+        /** The question card stays away for [ms]; the menu still opens the questions. */
+        fun putAway(shell: AppShell, ms: Long) = shell.prefs.edit().putLong(PREF_QUESTIONS_FROM, System.currentTimeMillis() + ms).apply()
         const val PREF_GROUPING = "face_grouping"
         private const val IN_CLOUD = 40
     }

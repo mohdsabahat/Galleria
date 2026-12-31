@@ -94,6 +94,9 @@ object Indexer {
     /** The library, the models, a permission or a setting changed. */
     fun poke() { synchronized(lock) { stale = true }; start() }
 
+    /** Group all faces once more, in the background. Waits while reading is [paused]. Blocking for a moment. */
+    fun matchAgain() { people.startOver(); poke() }
+
     /** The charging job: run until [done] or until [releaseJob]. */
     fun holdForJob(done: () -> Unit) { synchronized(lock) { job = done; stale = true }; start() }
 

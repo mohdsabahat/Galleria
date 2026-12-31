@@ -30,14 +30,15 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
             shell.prefs.edit().putInt(AppShell.PREF_THEME, it).commit()
             shell.restart()
         })
-        val grouping = Switch(context).apply {
-            isChecked = shell.prefs.getBoolean(PeopleScreen.PREF_GROUPING, false)
+        fun toggle(pref: String) = Switch(context).apply {
+            isChecked = shell.prefs.getBoolean(pref, false)
             isClickable = false
             background = null
             val tint = context.getColor(R.color.text)
             thumbTintList = android.content.res.ColorStateList.valueOf(tint)
             trackTintList = android.content.res.ColorStateList.valueOf(tint)
         }
+        val grouping = toggle(PeopleScreen.PREF_GROUPING)
         fun row(v: View) = body.addView(v, body.lp(MATCH, WRAP))
         fun group(title: Int) = add(context.sectionTitle(context.getString(title)), top = 20, bottom = 4)
         group(R.string.people_and_places)
@@ -55,6 +56,11 @@ class SettingsScreen(shell: AppShell) : PageScreen(shell, shell.context.getStrin
         row(backup)
         row(settingRow(R.drawable.ic_storage, context.getString(R.string.storage), context.getString(R.string.storage_about)) { shell.push(StoragePage(shell)) })
         group(R.string.the_app)
+        val updates = toggle(UpdateHint.PREF)
+        row(settingRow(R.drawable.ic_download, context.getString(R.string.suggest_updates), context.getString(R.string.suggest_updates_short), updates) {
+            updates.toggle()
+            shell.prefs.edit().putBoolean(UpdateHint.PREF, updates.isChecked).apply()
+        })
         row(settingRow(R.drawable.ic_code, context.getString(R.string.developer_mode), context.getString(R.string.developer_about)) { shell.push(DeveloperPage(shell)) })
         row(settingRow(R.drawable.ic_info, context.getString(R.string.about), context.getString(R.string.about_about)) { shell.push(AboutPage(shell)) })
         refresh()

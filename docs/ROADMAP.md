@@ -84,7 +84,7 @@ Approved by the owner on 2026-12-31. The design of the viewer, menus and logo is
    - `HeaderOverlay`: a comment swallowed `.singleLine()` and the heading mark for screen readers
    - README and the new logo went out with this version
 2. ☑ **0.10.0** New viewer look, glass menus, glass selection bar (D-99); find a person by name (owner). Approved, merged
-   - ☐ **Better matching (proposed 0.10.1, D-100)**: ask "Is this Sam?" for near misses; when a face is alike to two groups, ask whether those are one person; compare clear leftover faces too; "Match faces again" button; a page in People with all Unknown faces
+   - ☑ **0.10.1 Better matching (D-100, D-102) and "Suggest updates" (D-103)**. Approved, merged: ask "Is this Sam?" for near misses; when a face is alike to two groups, ask whether those are one person; compare clear leftover faces too; "Match faces again" button; a page in People with all Unknown faces
    - ☐ **Three app icons** (owner, D-101): morning, dusk, night, chosen in Settings > Appearance; switching by itself by season or festival to be decided
 3. ☐ **0.11.0** Fast-scroll bar and a sort menu (newest, oldest, largest, smallest) in lists, not in Library; "only these people" in search
 4. ☐ **0.12.0** Hand-over mode; share with faces blurred

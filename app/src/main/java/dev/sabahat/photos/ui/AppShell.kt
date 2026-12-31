@@ -265,6 +265,8 @@ class AppShell(
         return true
     }
 
+    fun suggestUpdate() = UpdateHint(this).run { stack.isEmpty() && isShown && activity.hasWindowFocus() }
+
     /** Only the library, the collections and search follow changes; screens already open keep the list they were opened with. */
     fun updatePhotos(next: Photos) {
         photos = next
