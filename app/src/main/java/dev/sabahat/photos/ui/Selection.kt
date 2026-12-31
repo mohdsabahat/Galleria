@@ -70,15 +70,15 @@ class Selection(rv: RecyclerView, private val idAt: (Int) -> Long?, private val 
  * What can be done with the chosen photos: Share, Favourite, Delete, More. Floats where the dock is, in its shape.
  * It also keeps the count and the total size in [header]. [all]: every photo of the grid it belongs to.
  */
-class SelectionBar(private val shell: AppShell, private val header: HeaderOverlay, private val selection: Selection, private val all: () -> LongArray) : FrameLayout(shell.context) {
+class SelectionBar(
+    private val shell: AppShell, private val header: HeaderOverlay, private val selection: Selection,
+    behind: GlassStage, private val all: () -> LongArray,
+) : GlassBox(shell, behind, DockView.HEIGHT_DP / 2, shell.context.isNight) {
     private lateinit var favourite: android.widget.LinearLayout
     private var sizes: Map<Long, Long>? = null // read again each time choosing starts
 
     init {
         visibility = View.GONE
-        isClickable = true
-        background = context.rounded(context.getColor(R.color.dock), DockView.HEIGHT_DP / 2, context.getColor(R.color.dock_outline))
-        elevation = dp(6).toFloat()
         addView(context.row {
             setPadding(dp(12), 0, dp(12), 0)
             fun action(icon: Int, name: Int, color: Int = context.getColor(R.color.text), run: () -> Unit) =
@@ -141,19 +141,10 @@ class SelectionBar(private val shell: AppShell, private val header: HeaderOverla
         shell.delete(selection.ids.take(TrashScreen.MAX_AT_ONCE)) { selection.clear() }
     }
 
-    private fun more() = shell.push(Sheet(shell, context.getString(R.string.selected_count, selection.size)) { sheet ->
-        fun line(icon: Int, title: Int, about: Int, run: () -> Unit) = addView(context.row {
-            minimumHeight = dp(64)
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-            background = context.ripple(null, 0)
-            addView(context.icon(icon), lp(24, 24, end = 16))
-            addView(context.column { addView(context.label(context.getString(title), 16)); addView(context.secondary(context.getString(about))) }, lp(0, WRAP, 1f))
-            asButton()
-            setOnClickListener { shell.close(sheet); run() }
-        }, lp(MATCH, WRAP))
-        line(R.drawable.ic_location_off, R.string.share_private, R.string.share_private_about) { shareClean() }
-        line(R.drawable.ic_calendar, R.string.select_days, R.string.select_days_about) { selectDays() }
-    })
+    private fun more() = shell.push(GlassMenu(shell, this, listOf(
+        MenuItem(R.drawable.ic_location_off, context.getString(R.string.share_private)) { shareClean() },
+        MenuItem(R.drawable.ic_calendar, context.getString(R.string.select_days)) { selectDays() },
+    ), context.isNight))
 
     private fun selectDays() {
         val days = HashSet<Int>()

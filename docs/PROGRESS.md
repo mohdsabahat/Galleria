@@ -23,7 +23,9 @@ Themed icon, copies of a video, the look of the copies list in the light theme, 
 **0.9.1 is approved and merged to main** (2026-12-31, D-98): debug and release build (2.7 MB). Checked on the phone in the test copy (debug): Unknown faces, assigning one to a new and to an existing person, the hint for a name in use, scrolling an album of 810 (1 janky frame of 2,776, 99% within 13 ms), no crash.
 Not checked: "Show faces" speed with many faces, sharpness of lists by eye, places newest first, order on a person's page across different days (only in SQL, on a backup), screen reader, light theme.
 Logo: "Dusk frame" (D-97); not yet seen on the phone's home screen. README and banner are in.
-Next: 0.10.0, the One dock viewer (D-96).
+**0.10.0 is approved and merged to main** (2026-12-31, D-99). Checked in the test copy: places of all controls (same as the dock), menu, details, swiping, strip, hiding, drag to close, video, choosing photos and its menu, the viewer in the trash, people search; no crash.
+Not checked: light theme, large text, solid look before Android 13, screen reader, pinned apps in the menu, a photo with a place in the pill, sending from the menu.
+Next: 0.10.1, better matching of faces (D-100).
 
 **0.6.0 and 0.7.0 are approved and merged to main** (2026-12-28).
 Not checked: deleting and favouriting several, a pinch while choosing, the content of several clean copies, screen reader, large text, a day with only "This week in".

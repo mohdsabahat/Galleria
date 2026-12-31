@@ -40,6 +40,7 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
     private val questionAbout = context.secondary("")
     private var missing = false // a model is not there: an update brought a new one, or it was deleted
     private val switch: View
+    private val find: View
     private var bubbles = shell.prefs.getBoolean("people_bubbles", true)
 
     init {
@@ -52,6 +53,7 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
             shell.prefs.edit().putBoolean("people_bubbles", bubbles).apply()
             fill()
         }
+        find = header.addAction(R.drawable.ic_search, context.getString(R.string.find_person)) { shell.push(PeopleSearch(shell) { fill() }) }
         header.addAction(R.drawable.ic_settings, context.getString(R.string.settings)) { shell.push(SettingsScreen(shell)) }
         questions = questionCard()
         addView(questions, fp(MATCH, WRAP, start = 16, end = 16))
@@ -81,6 +83,7 @@ class PeopleScreen(private val shell: AppShell) : Screen(shell.context) {
         body.removeAllViews()
         map.removeAllViews()
         switch.visibility = if (on) View.VISIBLE else View.GONE
+        find.visibility = if (on && people.isNotEmpty()) View.VISIBLE else View.GONE
         map.visibility = if (on && bubbles) View.VISIBLE else View.GONE
         scroll.visibility = if (on && bubbles) View.GONE else View.VISIBLE
         missing = on && !FaceModel.ready(context)

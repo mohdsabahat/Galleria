@@ -6,6 +6,7 @@
 - Motion: interruptible springs (damping 1.0, stiffness ~320), rubber-band edges, predictive back.
 - People: bubbles ↔ grid switch; person page chips All/Solo/+1/+2/Group; relation shown under name (F1).
 - Collections: memories, places row, types, albums, trash. Places page opens from it: map top third, floating selected card, 3-col place groups, no "See all".
-- Viewer: tap toggles chrome, swipe down closes, up = details, double-tap zoom.
+- Glass (`GlassBox`, `GlassMenu`): dock, viewer controls, selection bar, short menus. Long sheets are solid; no glass over the Library heading (D-96).
+- Viewer: "One dock": Share, Favourite, Details, Edit + round Delete, exactly where the dock is; pill with back, place and date; ••• menu. Tap toggles chrome, swipe down closes, up = details, double-tap zoom.
 - Icon: simple, no animated splash.
 - Every screen: 48 dp targets, labels, large text, tablet check.

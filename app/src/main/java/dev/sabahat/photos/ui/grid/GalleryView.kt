@@ -21,6 +21,7 @@ import dev.sabahat.photos.ui.AppShell
 import dev.sabahat.photos.ui.PinchDetector
 import dev.sabahat.photos.ui.Screen
 import dev.sabahat.photos.ui.Selection
+import dev.sabahat.photos.ui.GlassStage
 import dev.sabahat.photos.ui.SelectionBar
 import dev.sabahat.photos.ui.contentBottom
 import dev.sabahat.photos.ui.dock.DockView
@@ -93,12 +94,13 @@ class GalleryView(
             return more
         }
     }
+    private val stage = GlassStage(context).apply { addView(rv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
     private val shift = GridShift(rv)
     private var shifting = false                 // laying out for a shift: tiles glide in from off screen
     private val header = HeaderOverlay(context, context.getString(R.string.heading_library), onPhotos = true)
     private val fast = FastScroller(context)
     private val selection = Selection(rv, { adapter.idAt(it) }) { onSelection() }
-    private val bar = SelectionBar(shell, header, selection) { photos.ids }
+    private val bar = SelectionBar(shell, header, selection, stage) { photos.ids }
 
     private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
     private val monthNames = SparseArray<String>()
@@ -191,7 +193,7 @@ class GalleryView(
             })
             addOnScrollListener(scrollListener)
         }
-        addView(rv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(stage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         fast.rv = rv
         fast.onRelease = { rv.post(::applyPending) }
