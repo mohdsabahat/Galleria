@@ -14,7 +14,40 @@
     <string name="places">Places</string>
     <string name="search">Search</string>
     <string name="show_as_grid">Show as grid</string>
-    <string name="same_person_question">Are these the same person?</string>
+    <string name="quick_questions_about">Your answers find more photos of people</string>
+    <string name="quick_questions_menu">Quick questions</string>
+    <string name="questions_later">They come back in a few days. The ••• menu has them any time.</string>
+    <string name="question_of">%1$d of %2$d</string>
+    <string name="is_this">Is this %1$s?</string>
+    <string name="are_these">Are these %1$s?</string>
+    <string name="are_these_about">Tap a face that is somebody else. Hold one to see its photo.</string>
+    <string name="yes_all">Yes, all</string>
+    <plurals name="yes_faces">
+        <item quantity="one">Yes, %d face</item>
+        <item quantity="other">Yes, %d faces</item>
+    </plurals>
+    <string name="none_of_them">None</string>
+    <string name="enough_for_now">That is enough for now</string>
+    <string name="more_questions">More questions</string>
+    <string name="unknown_faces">Unknown faces</string>
+    <string name="unknown_number">Unknown face %1$d</string>
+    <string name="no_unknown_faces">Every face belongs to somebody</string>
+    <plurals name="face_count">
+        <item quantity="one">%d face</item>
+        <item quantity="other">%d faces</item>
+    </plurals>
+    <string name="match_again">Match faces again</string>
+    <string name="match_again_about">Groups all faces once more, with what you have taught the app since. Names, moved faces and answers stay. It can take a minute or two, and you can go on meanwhile.</string>
+    <string name="start">Start</string>
+    <string name="later">Later</string>
+    <string name="no_thanks">No thanks</string>
+    <string name="suggest_updates">Suggest updates</string>
+    <string name="suggest_updates_short">Looks once a week, tells you when you are far behind</string>
+    <string name="suggest_updates_question">Tell you about updates?</string>
+    <string name="suggest_updates_about">The app can ask GitHub once a week for the newest version, and tell you when yours is far behind. Nothing about you, your phone or your photos is sent. You can change this in Settings.</string>
+    <string name="update_about">You have %1$s. Install the new one over it: photos, names and settings stay.</string>
+    <string name="match_started">Matching faces. People changes when it is done.</string>
+    <string name="match_paused">Reading photos is paused. It starts when you resume it in Settings, Storage.</string>
     <string name="group_by_face">Group photos by face</string>
     <string name="group_by_face_about">Finds the people in your photos so you can name them and search for them. Everything stays on this phone.</string>
     <string name="turn_on">Turn on</string>
@@ -54,10 +87,6 @@
     <plurals name="people_count">
         <item quantity="one">%d person</item>
         <item quantity="other">%d people</item>
-    </plurals>
-    <plurals name="questions_left">
-        <item quantity="one">%d question left</item>
-        <item quantity="other">%d questions left</item>
     </plurals>
     <string name="same_name">You already have a %1$s. That is fine: search will show both.</string>
     <string name="several_names">Several names? Separate them with commas.</string>
@@ -304,7 +333,7 @@
     <string name="time_per_face">Time per face</string>
     <string name="load_file">Load file</string>
     <string name="new_model_note">A new matching model means scanning every face again.</string>
-    <string name="works_offline">Works offline. Photos, faces and places never leave this phone. It goes online only when you ask: to download the face models or place names, or to check for a new version.</string>
+    <string name="works_offline">Works offline. Photos, faces and places never leave this phone. It goes online only when you ask: to download the face models or place names, or to check for a new version (once a week if you switch on \"Suggest updates\").</string>
     <string name="made_with">Made with</string>
     <string name="finds_faces">Finds faces</string>
     <string name="matches_faces">Matches faces</string>

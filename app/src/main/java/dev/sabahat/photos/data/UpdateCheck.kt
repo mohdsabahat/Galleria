@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Asks GitHub for the newest release. Only when the owner taps the button; nothing about the phone or photos is sent. */
+/** Asks GitHub for the newest release. Only when the owner taps the button or has switched on suggestions; nothing about the phone or photos is sent. */
 object UpdateCheck {
     private const val LATEST = "https://api.github.com/repos/mohdsabahat/Galleria/releases/latest"
 
@@ -27,6 +27,15 @@ object UpdateCheck {
             )
         } finally { connection.disconnect() }
     } catch (_: Exception) { null }
+
+    /** Whether [mine] is a major version or at least three minor ones before [latest]. */
+    fun farBehind(mine: String, latest: String): Boolean {
+        val (major, minor) = numbers(mine)
+        val (newMajor, newMinor) = numbers(latest)
+        return newMajor > major || newMajor == major && newMinor - minor >= 3
+    }
+
+    private fun numbers(version: String) = version.split('.').map { it.toIntOrNull() ?: 0 }.let { it.getOrElse(0) { 0 } to it.getOrElse(1) { 0 } }
 
     /** Whether version [a] (x.y.z) comes after [b]. */
     fun newer(a: String, b: String): Boolean {

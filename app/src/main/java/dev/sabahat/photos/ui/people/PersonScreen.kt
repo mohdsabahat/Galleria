@@ -17,7 +17,6 @@ import dev.sabahat.photos.data.Indexer
 import dev.sabahat.photos.data.PeopleStore
 import dev.sabahat.photos.data.Person
 import dev.sabahat.photos.ui.*
-import dev.sabahat.photos.ui.grid.HeaderOverlay
 
 /** The name, or "Unnamed". */
 fun Context.nameOf(p: Person): String = p.name.ifEmpty { getString(R.string.unnamed) }
@@ -169,29 +168,7 @@ class PersonScreen(shell: AppShell, private var person: Person, private val onCh
             if (chosen.isNotEmpty()) { Indexer.people.move(from, chosen.toList(), target); reload(); shell.toast(R.string.moved) }
         }
         fun label() { go.text = resources.getQuantityString(R.plurals.move_these, chosen.size, chosen.size) }
-        alike.chunked(4).forEach { some ->
-            addView(context.row {
-                some.forEach { s ->
-                    addView(object : ImageView(context) {
-                        override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
-                    }.apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        setBackgroundColor(context.getColor(R.color.surface))
-                        clipRound(12)
-                        isSelected = true
-                        contentDescription = context.getString(R.string.face_to_compare)
-                        FaceCrops.into(this, s.face)
-                        setOnClickListener {
-                            if (!chosen.remove(s)) chosen += s
-                            isSelected = s in chosen
-                            alpha = if (isSelected) 1f else 0.3f
-                            label()
-                        }
-                    }, lp(0, WRAP, 1f, start = 4, end = 4))
-                }
-                repeat(4 - some.size) { addView(View(context), lp(0, 1, 1f, start = 4, end = 4)) }
-            }, lp(MATCH, WRAP, start = 16, end = 16, bottom = 8))
-        }
+        addView(context.column { faceGrid(alike, 4, chosen) { label() } }, lp(MATCH, WRAP, start = 16, end = 16))
         label()
         addView(go, lp(MATCH, WRAP, start = 20, end = 20, top = 12))
     })
@@ -268,68 +245,3 @@ fun AppShell.pickPerson(except: Int, onPick: (Int) -> Unit) = push(Sheet(this, c
         line(p.cover, context.nameOf(p), resources.getQuantityString(R.plurals.photo_count, p.count, p.count)) { onPick(p.id) }
     }
 })
-
-/** Yes/no questions for uncertain matches only. An answer is remembered and never asked again. */
-class ReviewScreen(private val shell: AppShell, private val onChanged: () -> Unit) : Screen(shell.context) {
-    private val header = HeaderOverlay(context, context.getString(R.string.same_person), onPhotos = false, onBack = { shell.pop() })
-    private val body = context.column { gravity = Gravity.CENTER; setPadding(dp(16), 0, dp(16), 0) }
-
-    init {
-        setBackgroundColor(context.getColor(R.color.background))
-        isClickable = true
-        addView(body, LayoutParams(MATCH, MATCH))
-        addView(header, LayoutParams(MATCH, WRAP))
-        ask()
-    }
-
-    override fun onRemoved() = onChanged()
-
-    private fun ask() {
-        body.removeAllViews()
-        val people = Indexer.people.people().associateBy { it.id }
-        val left = Indexer.people.questions()
-        val question = left.firstOrNull { it.a in people && it.b in people }
-        if (question == null) {
-            header.setSubtitle("")
-            body.addView(context.icon(R.drawable.ic_check), body.lp(48, 48))
-            body.addView(context.label(context.getString(R.string.all_done), 20, bold = true), body.lp(WRAP, WRAP, top = 8, bottom = 24))
-            body.addView(context.button(context.getString(R.string.back_to_people)) { shell.pop() })
-            return
-        }
-        header.setSubtitle(resources.getQuantityString(R.plurals.questions_left, left.size, left.size))
-        fun face(p: Person) = context.column {
-            addView(SquareFace(shell, p), lp(MATCH, WRAP))
-            addView(context.label(context.nameOf(p), 15, bold = true).apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP, top = 8))
-            addView(context.secondary(resources.getQuantityString(R.plurals.photo_count, p.count, p.count)).apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP))
-            // A face alone can be hard to judge: tap for all their photos.
-            asButton()
-            setOnClickListener { shell.push(PersonScreen(shell, p) {}) }
-        }
-        body.addView(context.row {
-            addView(face(people.getValue(question.a)), lp(0, WRAP, 1f, end = 6))
-            addView(face(people.getValue(question.b)), lp(0, WRAP, 1f, start = 6))
-        }, body.lp(MATCH, WRAP))
-        fun answer(a: PeopleStore.Answer) { Indexer.people.answer(question, a); ask() }
-        body.addView(context.row {
-            addView(context.button(context.getString(R.string.no), primary = false) { answer(PeopleStore.Answer.DIFFERENT) }, lp(0, WRAP, 1f, end = 6))
-            addView(context.button(context.getString(R.string.yes)) { answer(PeopleStore.Answer.SAME) }, lp(0, WRAP, 1f, start = 6))
-        }, body.lp(MATCH, WRAP, top = 32))
-        body.addView(context.button(context.getString(R.string.not_sure), primary = false) { answer(PeopleStore.Answer.UNSURE) }.apply { background = context.ripple(null) }, body.lp(WRAP, WRAP, top = 8))
-    }
-
-    override fun onInsets(top: Int, bottom: Int) {
-        header.setTopInset(top)
-        body.setPadding(dp(16), top + dp(64), dp(16), bottom + dp(16))
-    }
-}
-
-private class SquareFace(shell: AppShell, person: Person) : ImageView(shell.context) {
-    init {
-        scaleType = ScaleType.CENTER_CROP
-        clipRound(16)
-        setBackgroundColor(context.getColor(R.color.surface))
-        contentDescription = context.getString(R.string.face_to_compare)
-        person.cover?.let { FaceCrops.into(this, it) }
-    }
-    override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
-}

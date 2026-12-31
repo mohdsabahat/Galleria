@@ -4,7 +4,7 @@
 - Dock: floating, Library/Collections/People + Search, ≤360 dp wide, centred. Look: Solid or Glass; glass (default) shows only a hairline while nothing is behind it (D-43).
 - Colours: bg #FFF/#000, surface #F2F2F2/#161616, text #111/#F2F2F2, secondary #5E5E5E/#A0A0A0, delete #B3261E/#FF6B5E. Viewer always black.
 - Motion: interruptible springs (damping 1.0, stiffness ~320), rubber-band edges, predictive back.
-- People: bubbles ↔ grid switch; person page chips All/Solo/+1/+2/Group; relation shown under name (F1).
+- People: bubbles ↔ grid switch; ••• menu (quick questions, unknown faces, match again); question card with a cross; person page chips All/Solo/+1/+2/Group; relation shown under name (F1).
 - Collections: memories, places row, types, albums, trash. Places page opens from it: map top third, floating selected card, 3-col place groups, no "See all".
 - Glass (`GlassBox`, `GlassMenu`): dock, viewer controls, selection bar, short menus. Long sheets are solid; no glass over the Library heading (D-96).
 - Viewer: "One dock": Share, Favourite, Details, Edit + round Delete, exactly where the dock is; pill with back, place and date; ••• menu. Tap toggles chrome, swipe down closes, up = details, double-tap zoom.

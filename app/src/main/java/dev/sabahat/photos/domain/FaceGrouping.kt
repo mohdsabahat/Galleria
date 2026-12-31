@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
  *
  * 1. Only clear, large faces start a group: average-linkage clustering, cut at cosine distance [CORE_DIST].
  * 2. Groups of at least [MIN_CLUSTER] whose centres are very alike are joined; fairly alike ones become a question.
- * 3. The other faces join a group only when they clearly belong to it.
+ * 3. The other faces, also clear ones that found no group, join one only when they clearly belong to it.
  *
  * Answers hold: faces in [same] end up together, faces in [different] never do. A [look] has length 1.
  */
@@ -28,8 +28,8 @@ object FaceGrouping {
     private const val CORE_PX = 60
     private const val CORE_DIST = 0.60f
     private const val MAX_CORE = 10_000 // 100 MB of distances; an app may have 256 MB. The largest faces go first
-    private const val MERGE_SIM = 0.60f
-    private const val ASK_SIM = 0.45f
+    const val MERGE_SIM = 0.60f
+    const val ASK_SIM = 0.45f
     private const val ASSIGN_SIM = 0.55f
     private const val ASSIGN_MARGIN = 0.05f
     const val ASSIGN_SCORE = 0.6f // below this the detector is often wrong: hands, cloth (D-74)
@@ -102,10 +102,16 @@ object FaceGrouping {
 
         val typical = IntArray(kept.size) { g -> kept[g].faces.maxByOrNull { dot(faces[it].look, kept[g].centre) }!! }
         val centres = kept.map { it.centre }
-        val inCore = core.toHashSet()
+        val groupOf = IntArray(faces.size) { -1 }
+        kept.forEachIndexed { g, group -> group.faces.forEach { groupOf[it] = g } }
+        val apart = HashMap<Int, MutableSet<Int>>() // face -> groups it is not one of
+        for ((a, b) in different) {
+            if (groupOf[a] < 0 && groupOf[b] >= 0) apart.getOrPut(a) { HashSet() } += groupOf[b]
+            if (groupOf[b] < 0 && groupOf[a] >= 0) apart.getOrPut(b) { HashSet() } += groupOf[a]
+        }
         for (f in faces.indices) {
-            if (f in inCore || faces[f].score < ASSIGN_SCORE) continue
-            nearest(faces[f].look, centres)?.let { kept[it].faces += f }
+            if (groupOf[f] >= 0 || faces[f].score < ASSIGN_SCORE) continue
+            nearest(faces[f].look, centres)?.let { if (apart[f]?.contains(it) != true) kept[it].faces += f }
         }
         return Result(kept.map { it.faces.toIntArray() }, typical, questions.sortedByDescending { it.similarity })
     }
@@ -128,6 +134,9 @@ object FaceGrouping {
         looks.forEach { add(sum, it) }
         return unit(sum)
     }
+
+    /** How alike two looks are: 1 is the same. */
+    fun likeness(a: FloatArray, b: FloatArray) = dot(a, b)
 
     /**
      * Average-linkage clustering by nearest-neighbour chains, cut at [CORE_DIST]. The distances of all pairs are kept
@@ -209,7 +218,7 @@ object FaceGrouping {
         return IntArray(n) { var x = it; while (joinedTo[x] != x) x = joinedTo[x]; x }
     }
 
-    private fun add(to: FloatArray, v: FloatArray) { for (i in to.indices) to[i] += v[i] }
+    fun add(to: FloatArray, v: FloatArray) { for (i in to.indices) to[i] += v[i] }
 
     private fun dot(a: FloatArray, b: FloatArray): Float {
         var s = 0f
@@ -217,7 +226,8 @@ object FaceGrouping {
         return s
     }
 
-    private fun unit(v: FloatArray): FloatArray {
+    /** [v] at length 1. */
+    fun unit(v: FloatArray): FloatArray {
         val length = kotlin.math.sqrt(dot(v, v)).coerceAtLeast(1e-12f)
         return FloatArray(v.size) { v[it] / length }
     }

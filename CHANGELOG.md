@@ -2,6 +2,14 @@
 
 One section per version, newest first, written for the people who use the app. The section of a version becomes the text of its GitHub release, so keep the `## x.y.z (date)` headings and plain `-` lists.
 
+## 0.10.1 (2026-12-31)
+- "Is this Sam?": the app asks about faces that look like somebody you named, several at once. Tap the ones that are somebody else
+- Quick questions come five at a time. The cross puts them away for a few days; the new ••• menu in People has them any time
+- After you say "yes", other faces and whole groups that now clearly belong to that person join by themselves
+- Unknown faces: a page in People (••• menu) with every face that belongs to nobody. Hold to choose several and say who they are
+- "Match faces again" in the same menu. Names, moved faces and answers stay
+- Suggest updates: if you allow it, the app looks for a new version once a week and tells you when yours is far behind
+
 ## 0.10.0 (2026-12-31)
 - New photo view: the dock stays where it is and shows Share, Favourite, Details, Edit and Delete
 - The place, or the date, is in a small glass pill at the top; everything else is in the new ••• menu next to it

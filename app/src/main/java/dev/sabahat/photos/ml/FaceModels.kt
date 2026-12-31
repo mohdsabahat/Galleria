@@ -10,7 +10,7 @@ import java.security.MessageDigest
 /**
  * The two face models. They are data, not part of the APK: downloaded once from the `models` branch of the app's
  * repository when the owner asks, or loaded from a file. Either way a file is taken in only when its SHA-256 is one
- * of these (D-07, D-13). This is the only time the app goes online.
+ * of these (D-07, D-13).
  */
 enum class FaceModel(val title: String, val fileName: String, val bytes: Long, private val sha256: String) {
     FINDER("YuNet", "yunet_640.tflite", 237_640L, "18b192ab52cb40540678142ece3cc4ee8fb047ab53fc4401954601c0d11ad672"),

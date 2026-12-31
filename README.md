@@ -34,7 +34,7 @@ To group people or name places, the app offers a small one-time download. You ca
 ## Your photos stay yours
 
 - Faces, names and places are worked out and stored on the phone only.
-- The app goes online only when you tap: to download the face models or place names, or to check for updates.
+- The app goes online only when you tap: to download the face models or place names, or to check for updates. If you switch on "Suggest updates", it also looks for a new version once a week.
 - Finding faces is off until you turn it on.
 - It does not need Google Play services.
 
